@@ -1,0 +1,16 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Solar",
+    "description": "A fiery 16× PvP pack for Mace, Crystal, Cart, Spearmace and UHC. Golden skies, solar armor low fire and a compact totem.",
+    "uuid": "de125d9a-51d8-48a3-b742-80fc970b9790",
+    "version": [1, 2, 0],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [{
+    "type": "resources",
+    "uuid": "0be93145-12b7-4e24-856c-00da12c9324f",
+    "version": [1, 2, 0]
+  }],
+  "metadata": {"authors": ["Celestial Client"]}
+}

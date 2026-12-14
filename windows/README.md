@@ -1,0 +1,52 @@
+# Celestial for Windows 11
+
+Send only Celestial.exe. It is a portable Windows Forms app targeting .NET Framework 4.8. It uses the registered Minecraft URI and requires a separately installed, licensed Minecraft for Windows. The file is unsigned.
+
+1. Save Celestial.exe to a folder you can find again and double-click it.
+2. Click Launch game. Keep Celestial open while you play.
+3. Press K during gameplay to bring up the controls. Use Edit layout to drag modules, scroll to resize, and press Escape to save. Return to game restores focus.
+4. Optional badges require Import badge pack, then activation in Minecraft under Settings → Global Resources. The pack has a fixed list and no editor. Bedrock updates may change the supported UI bindings.
+
+The HUD uses foreground process and hidden cursor checks to approximate gameplay. Fullscreen presentation and cursor behavior require verification on Windows. Try windowed mode if the HUD is hidden. Input checks cover movement, space, mouse buttons and the menu key during gameplay. The app stores module layout and color under %LOCALAPPDATA%\\CelestialClient. A replacement executable can reuse those preferences.
+
+## Build on Linux
+
+Run `windows/test.sh` from the project checkout with the Linux project's Qt development dependencies, ImageMagick, curl, unzip, Python 3 and .NET 10 runtime plus Python cryptography. The script downloads pinned Microsoft compiler and reference packages, checks hashes, generates the pack and builds `build/win/Celestial.exe`. To change the baked-in list, run `CELESTIAL_BADGES='TechnoLion44,AnotherName' windows/test.sh` and bump the resource pack version before distributing a revised pack. This list is visible to recipients. It does not verify client identity or sync changes.
+
+Before wider distribution, test the Windows executable against an installed retail game, including input in chat, window switching, layout persistence, multiple display scales and resource pack activation. The Windows implementation differs from Linux as described below.
+
+## Windows 0.2.0
+
+FPS uses the bundled Intel PresentMon 2.6.1 x64 console program. Its license is embedded and extracted beside the helper. The FPS tile samples Minecraft's presentation intervals over roughly half a second. Windows tracing permissions may prevent capture. The launcher doesn't request elevation. Toggle FPS off to stop the helper.
+
+For capes, launch the game once, then choose Custom capes. If prompted, choose the installed game's data folder containing resource_packs. The pack is generated locally from readable player definitions. In Minecraft, activate Celestial Capes under Settings → Global Resources and use the gear to pick a design. Remove conflicting capes and check in third person. Happy Cat uses one frame. Game updates, unreadable Windows installation folders and servers enforcing their own packs can prevent the capes from working.
+
+## Publishing signed releases
+
+The first build generates a private RSA signing key at ~/.config/celestial-release/windows.pem. Back it up privately. Never share that file. The public key is embedded in the Windows program. This is separate from Windows publisher signing.
+
+### GitHub Releases shortcut
+
+The default release repository is [mranallo/Celestial-Client](https://github.com/mranallo/Celestial-Client). Use `windows/github-release.sh mranallo/Celestial-Client --publish` with an account that has write access. No client source code is required there. Sign in using `gh auth login --hostname github.com --web`. The helper also accepts the local GitHub CLI at `build/github/gh`.
+
+- Run `windows/github-release.sh OWNER/REPO` to build and test locally with the download address embedded.
+- Run `windows/github-release.sh OWNER/REPO --publish` to build, test, upload the two release files and verify their public downloads. This makes the Windows executable public and marks this version as latest.
+- Give players the link `https://github.com/OWNER/REPO/releases/latest/download/Celestial.exe`. Increase `windows/version` for each update and publish to the same repository.
+
+### Manual publishing
+
+To override the built-in address, set CELESTIAL_UPDATES to your public HTTPS release directory before running windows/test.sh. With GitHub Releases, use https://github.com/OWNER/REPO/releases/latest/download. The Windows launcher also accepts a public repository URL through **Updates → Save and check**. This saves the source for that Windows user. Clearing the field turns off future online checks. Builds older than 0.7.0 with a blank feed need a one-time manual replacement.
+
+To publish on GitHub, create a public release in the chosen repository, attach build/win/Celestial.exe and build/win/Celestial.release from the same tested build, then mark the release as latest. Keep both filenames unchanged. For each subsequent release, increment windows/version before building and use the same signing key. The build itself never publishes anything.
+
+Celestial checks at startup and hourly while open. A verified newer copy is staged under %LOCALAPPDATA%\CelestialClient\Updates. Reopening the original executable launches that copy. The launcher verifies the signature and executable hash again before starting it. Settings and playlists remain in the same user folder. A failed download leaves the current launcher running.
+
+## Windows 0.3.0 music
+
+Open Music and add tracks to the playlist in the desired order. Use the arrows to move songs and Play here to start at a particular track. Close the player window to keep listening. If automatic discovery fails, use Choose folder to select an accessible Minecraft sounds/music directory containing Ogg Vorbis files. Set the in-game Music volume to zero to avoid overlap. The playlist stores relative paths. Audio files remain on the player's computer.
+
+This build embeds NAudio and NVorbis. See NAudio-license.txt and NVorbis-license.txt for notices.
+
+## Windows 0.4.0 Now Playing
+
+Now Playing is enabled by default. Use Edit layout to reposition or resize the card. Both builds use assets/tracks.tsv to match Bedrock filenames to credits. The album thumbnail source URLs and Apple collection identifiers are in assets/covers/sources.txt. Unrecognized local files use the filename and an unknown artist label.

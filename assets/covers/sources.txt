@@ -1,0 +1,19 @@
+alpha 1867885113 https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/7c/04/bf/7c04bfc6-be8c-661a-3306-b97fc2c4999b/859705593825.jpg/100x100bb.jpg
+beta 1867890087 https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dc/26/fd/dc26fd7b-3f58-e34b-375c-4f7a0b70f741/859711538643.jpg/100x100bb.jpg
+trials 1741037337 https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dc/c5/f4/dcc5f4d7-a9b8-e60f-4a32-bb94b3571a33/196922935091_Cover.jpg/100x100bb.jpg
+caves 1590458296 https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/22/02/93/22029334-8161-4c8d-18c0-2fc72029ec2a/192641853173_Cover.jpg/100x100bb.jpg
+lava 1821863304 https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/01/ed/5a/01ed5a6c-464d-9161-299f-f7fd20ce6171/198704572630_Cover.jpg/100x100bb.jpg
+trails 1683424173 https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/a0/99/73/a0997358-8e45-8102-140c-f3dd4691b77d/196922443176_Cover.jpg/100x100bb.jpg
+wild 1619201163 https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/80/b6/77/80b6774c-8a14-699a-5a74-7f78078781fa/8720355636489_Cover.jpg/100x100bb.jpg
+nether 1517734578 https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/e5/72/cc/e572cc72-ff09-4918-8599-7134ddf8e97e/192641512063_Cover.jpg/100x100bb.jpg
+drop 1813039480 https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c8/bd/ac/c8bdac84-b902-929a-8972-f9fd075fb18f/198704499319_Cover.jpg/100x100bb.jpg
+flurry 6825812418 https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b7/09/db/b709dbd8-1953-037a-fe49-4e1596bd3bbd/823375555148_Cover.jpg/100x100bb.jpg
+chaos 6766853548 https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/17/26/74/17267400-dd34-ece1-69d3-df0517402cbf/823375165033_Cover.jpg/100x100bb.jpg
+shuniji 1717502045 https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/70/99/c9/7099c909-b696-aed6-efea-288330633607/7332.jpg/100x100bb.jpg
+axolotl 1717502183 https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/59/f8/c7/59f8c7d9-9b58-ad71-c69c-2f4b72f08d63/7333.jpg/100x100bb.jpg
+dragonfish 1717501713 https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/74/c1/fd/74c1fd38-2f8b-3217-a38b-dbd654fca513/7331.jpg/100x100bb.jpg
+
+Track credits and legacy Bedrock filenames
+https://minecraft.wiki/w/Music
+https://minecraft.wiki/w/Music_Disc
+https://minecraft.wiki/w/Ender_Update

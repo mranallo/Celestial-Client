@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Celestial Client
+Comment=Launch Bedrock and configure the Celestial PvP HUD
+Exec=celestial
+Icon=celestial
+Terminal=false
+Categories=Game;
+StartupWMClass=celestial

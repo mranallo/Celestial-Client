@@ -1,0 +1,6 @@
+{
+ "format_version": 2,
+ "header": {"name":"Celestial Client • Combos","description":"Confirmed melee streaks in the action bar","uuid":"25ed6c74-453b-4ed0-9544-260746875740","version":[1,0,0],"min_engine_version":[1,21,90]},
+ "modules":[{"type":"script","language":"javascript","entry":"scripts/main.js","uuid":"9193b449-ed14-4a41-9124-6a29a98af2b9","version":[1,0,0]}],
+ "dependencies":[{"module_name":"@minecraft/server","version":"2.0.0"}]
+}

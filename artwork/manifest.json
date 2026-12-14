@@ -1,0 +1,18 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Celestial PvP · Eclipse",
+    "description": "A clean PvP texture pack made to make your minigame experience more fun.",
+    "uuid": "decfea67-63f4-4a99-bcbe-bba98b8fe715",
+    "version": [1, 2, 1],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "14fe77bc-7369-478a-94af-7ce108eb0b34",
+      "version": [1, 2, 1]
+    }
+  ],
+  "metadata": {"authors": ["Celestial Client"]}
+}

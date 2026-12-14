@@ -1,0 +1,29 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file>Hud.qml</file>
+        <file alias="Celestial-Solar.mcpack">../assets/Celestial-Solar.mcpack</file>
+        <file alias="Celestial-Eclipse.mcpack">../assets/Celestial-Eclipse.mcpack</file>
+        <file>GameMenu.qml</file>
+        <file>Music.qml</file>
+        <file>Modules.qml</file>
+        <file>Cosmetics.qml</file>
+        <file alias="happy-cat.gif">../assets/happy-cat.gif</file>
+        <file alias="celestial.svg">../share/celestial.svg</file>
+        <file alias="tracks.tsv">../assets/tracks.tsv</file>
+        <file alias="covers/alpha.jpg">../assets/covers/alpha.jpg</file>
+        <file alias="covers/axolotl.jpg">../assets/covers/axolotl.jpg</file>
+        <file alias="covers/beta.jpg">../assets/covers/beta.jpg</file>
+        <file alias="covers/caves.jpg">../assets/covers/caves.jpg</file>
+        <file alias="covers/chaos.jpg">../assets/covers/chaos.jpg</file>
+        <file alias="covers/dragonfish.jpg">../assets/covers/dragonfish.jpg</file>
+        <file alias="covers/drop.jpg">../assets/covers/drop.jpg</file>
+        <file alias="covers/flurry.jpg">../assets/covers/flurry.jpg</file>
+        <file alias="covers/lava.jpg">../assets/covers/lava.jpg</file>
+        <file alias="covers/nether.jpg">../assets/covers/nether.jpg</file>
+        <file alias="covers/shuniji.jpg">../assets/covers/shuniji.jpg</file>
+        <file alias="covers/trails.jpg">../assets/covers/trails.jpg</file>
+        <file alias="covers/trials.jpg">../assets/covers/trials.jpg</file>
+        <file alias="covers/wild.jpg">../assets/covers/wild.jpg</file>
+    </qresource>
+</RCC>
