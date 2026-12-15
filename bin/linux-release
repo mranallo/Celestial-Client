@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Create the local Linux release pair without publishing."""
+import base64
+import hashlib
+from pathlib import Path
+import sys
+import zipfile
+from cryptography.hazmat.primitives import serialization, hashes
+from cryptography.hazmat.primitives.asymmetric import padding
+
+root = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(root/'src'))
+import linux_updates as updates
+
+out = root/'build'
+key = serialization.load_pem_private_key((Path.home()/'.config/celestial-release/windows.pem').read_bytes(), None)
+number = (root/'windows/version').read_text().strip()
+bundle = out/(updates.PACKAGE+'.zip')
+with zipfile.ZipFile(bundle, 'w', zipfile.ZIP_DEFLATED) as archive:
+    for name in updates.FILES:
+        archive.write(out/name, name)
+digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+message = f'{updates.PACKAGE}\n{number}\n{digest}'.encode()
+manifest = message + b'\n' + base64.b64encode(key.sign(message, padding.PKCS1v15(), hashes.SHA256()))
+updates.verify(manifest)
+(out/(updates.PACKAGE+'.release')).write_bytes(manifest)
+print(f'Built local Linux bundle {number}')

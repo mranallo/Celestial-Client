@@ -14,14 +14,16 @@ ApplicationWindow {
         Qt.quit()
     }
     width: 520
-    height: 600
+    height: 624
     minimumWidth: 520
-    minimumHeight: 600
+    minimumHeight: 624
     color: "#0d0f13"
     Material.theme: Material.Dark
     Material.accent: "#539aff"
     Settings {
         id: prefs
+        property string updateFeed: "https://github.com/mranallo/Celestial-Client/releases/latest/download"
+        property int hudTheme: 0
         property int modules: 63
         property bool addedNowPlaying: false
         property int cape: 0
@@ -31,6 +33,7 @@ ApplicationWindow {
             if (!addedNowPlaying) { modules |= 32; addedNowPlaying = true; sync() }
         }
         property string positions: "{}"
+        property url musicFolder: ""
         property string playlist: "[]"
         property bool musicLoop: false
         property real musicVolume: 0.5
@@ -38,6 +41,11 @@ ApplicationWindow {
     readonly property var names: ["FPS Display","Keystrokes","Left & right CPS","Peak left CPS","Session timer","Now Playing"]
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+Return"; onActivated: win.play() }
+    property string updateStatus: "Checking for updates…"
+    Timer {
+        interval: 3600000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: backend.checkUpdates(prefs.updateFeed)
+    }
     property string gameVersion: backend.gameVersion()
     onActiveChanged: if (active) gameVersion = backend.gameVersion()
     function play() {
@@ -91,6 +99,7 @@ ApplicationWindow {
     GameMenu { id: menu; settings: prefs; names: win.names }
     Connections {
         target: backend
+        function onUpdateChecked(result) { win.updateStatus=result }
         function onMenuRequested() {
             if (menu.visible) menu.hide()
             else if (backend.active) menu.openMenu()
@@ -98,7 +107,7 @@ ApplicationWindow {
         function onGameClosed() { menu.hide() }
     }
     Item {
-        width: Math.min(464, win.width - 28); height: 556; anchors.centerIn: parent
+        width: Math.min(464, win.width - 28); height: 580; anchors.centerIn: parent
         Image { source: "qrc:/celestial.svg"; width: 33; height: 33 }
         Txt { x: 46; y: 5; text: "Celestial Client"; font.pixelSize: 19; font.bold: true }
         Action { x: 221; height: 34; width: 100; caption: "Chat"; onClicked: chat.open() }
@@ -268,9 +277,47 @@ ApplicationWindow {
             }
         }
         Small {
-            y: 534; width: parent.width; elide:Text.ElideMiddle
+            y: 528; width: parent.width; elide:Text.ElideMiddle
             text: backend.status || (!backend.ready ? "Bedrock launcher not detected" :
                 win.gameVersion ? "Ready to launch Bedrock " + win.gameVersion : "No compatible Bedrock installation found")
+        }
+        Small {
+            y: 557; width: 256; text: "v"+Qt.application.version+"   •   "+win.updateStatus; color: "#b0c4de"
+        }
+        Action { x: 264; y: 549; width: 94; height: 34; caption: "Combos"; onClicked: backend.showCombos() }
+        Action { x: 368; y: 549; width: 96; height: 34; caption: "Updates"; onClicked: updates.open() }
+    }
+    Popup {
+        id: updates
+        anchors.centerIn: parent; width: 460; height: 242; modal: true; focus: true; padding: 20
+        background: Panel { border.color: "#36659f" }
+        onOpened: { releaseUrl.text=prefs.updateFeed; updateHint.text="Checks at launch and hourly. Signed updates apply when you reopen Celestial. Leave blank to disable checks." }
+        Column {
+            spacing: 12
+            Txt { text: "Automatic updates"; font.bold: true; font.pixelSize: 20 }
+            Small { text: "Public GitHub repository or HTTPS release folder" }
+            TextField { id: releaseUrl; width: 420; height: 44; selectByMouse: true }
+            Small { id: updateHint; width: 420; height: 42; wrapMode: Text.WordWrap }
+            Row {
+                spacing: 12
+                Action { width: 204; caption: "Cancel"; onClicked: updates.close() }
+                Action {
+                    width: 204; caption: "Save and check"; primary: true
+                    onClicked: {
+                        let source=releaseUrl.text.trim().replace(/\/+$/, "")
+                        if(source && !/^https:\/\/[^\s@?#]+$/i.test(source)){
+                            updateHint.text="Enter an HTTPS address without credentials or query parameters."
+                            return
+                        }
+                        const repo=source.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)(?:\/releases(?:\/.*)?)?$/i)
+                        prefs.updateFeed=repo?"https://github.com/"+repo[1]+"/releases/latest/download":source
+                        prefs.sync()
+                        win.updateStatus="Checking for updates…"
+                        backend.checkUpdates(prefs.updateFeed)
+                        updates.close()
+                    }
+                }
+            }
         }
     }
     Rectangle {

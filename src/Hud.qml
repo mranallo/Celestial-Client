@@ -5,6 +5,7 @@ Item {
     required property var settings
     property var track: null
     property real progress: 0
+    readonly property color accent: ["#397ff5","#2bb5cb","#9d72f1"][settings.hudTheme ?? 0]
     property bool editing: false
     property int selected: 0
     readonly property var positions: JSON.parse(settings.positions)
@@ -26,8 +27,8 @@ Item {
         required property string label
         property int bit: 0
         height: 34; width: 172; radius: 5
-        color: (backend.keys & bit) ? "#397ff5" : "#e60d111b"
-        border.color: (backend.keys & bit) ? "#bcdcff" : "#405778"
+        color: (backend.keys & bit) ? hud.accent : "#e60d111b"
+        border.color: (backend.keys & bit) ? "#bcdcff" : hud.settings.hudTheme ? hud.accent : "#405778"
         Text {
             anchors.centerIn: parent; color: "#f1f5ff"
             font.bold: true; font.pixelSize: 12; text: tile.label
@@ -92,7 +93,7 @@ Item {
         id: nowPlaying
         Rectangle {
             width: 278; height: 80; radius: 11
-            color: "#f20e1420"; border.color: "#42638e"
+            color: "#f20e1420"; border.color: hud.settings.hudTheme ? hud.accent : "#42638e"
             Image {
                 x: 10; y: 10; width: 60; height: 60
                 source: hud.track?.cover ?? "qrc:/covers/alpha.jpg"

@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 
 static class Native {
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out Rectangle rect);
@@ -35,10 +36,7 @@ static class Native {
     }
 }
 
-class Hud:Form {
-    public Tile[] Tiles={new Tile("Keystrokes",65),new Tile("Left & right CPS",225),
-        new Tile("Peak left CPS",290),new Tile("Session timer",355),new Tile("FPS display",420),
-        new Tile("Now Playing",975){X=985}};
+partial class Hud:Form {
     public Func<Track> Playing;
     public Func<float> SongProgress;
     public readonly FpsMeter Meter=new FpsMeter();
@@ -61,10 +59,12 @@ class Hud:Form {
         if(disposing){menuLogo.Dispose();gameLogo.Dispose();}
         base.Dispose(disposing);
     }
-    public Action Finish;
+    public Action<bool> Finish;
     public Color Accent=Color.FromArgb(57,126,245);
     readonly Queue<long> left=new Queue<long>(),right=new Queue<long>();
     bool l,r;
+    readonly Keys[] codes={Keys.W,Keys.A,Keys.S,Keys.D,Keys.Space};
+    readonly bool[] held=new bool[5];
     int peak,drag=-1;
     Point delta;
     readonly Stopwatch clock=new Stopwatch();
@@ -72,12 +72,11 @@ class Hud:Form {
         FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true;
         StartPosition=FormStartPosition.Manual; DoubleBuffered=true;
         BackColor=TransparencyKey=Color.Magenta;
-        KeyDown+=(s,e)=>{if(Editing && (e.KeyCode==Keys.Escape || e.KeyCode==Keys.K)) Finish();};
+        InitTools();
         MouseDown+=(s,e)=>{
             if(!Editing)return;
-            if(e.Y<50 && Math.Abs(e.X-Width/2)<210){Finish();return;}
             drag=Hit(e.Location);
-            if(drag>=0) {var b=Tiles[drag].Box(Size);delta=new Point(e.X-b.X,e.Y-b.Y);}
+            if(drag>=0) {SelectTile(drag);var b=Tiles[drag].Box(Size);delta=new Point(e.X-b.X,e.Y-b.Y);}
         };
         MouseMove+=(s,e)=>{
             if(drag<0 || !Editing)return;
@@ -86,10 +85,11 @@ class Hud:Form {
         MouseUp+=(s,e)=>drag=-1;
         MouseWheel+=(s,e)=>{
             int i=Hit(e.Location); if(i<0 || !Editing)return;
-            var t=Tiles[i];t.Scale=Math.Max(50,Math.Min(200,t.Scale+10*Math.Sign(e.Delta)));Invalidate();
+            Tiles[i].Zoom(10*Math.Sign(e.Delta));SelectTile(i);
         };
     }
     int Hit(Point pt){
+        if(Tiles[selected].Box(Size).Contains(pt))return selected;
         for(int i=Tiles.Length-1;i>=0;i--)if(Tiles[i].Box(Size).Contains(pt))return i;
         return -1;
     }
@@ -97,12 +97,12 @@ class Hud:Form {
     protected override CreateParams CreateParams {
         get {var cp=base.CreateParams;if(!Editing)cp.ExStyle|=0x08080020;return cp;}
     }
-    public void Edit(Rectangle area) {
+    public void Edit(Rectangle area,int index=-1) {
         Hide();Editing=true;BackColor=Color.FromArgb(19,25,35);RecreateHandle();
-        Bounds=area;Show();Activate();Invalidate();
+        Bounds=area;SelectTile(index<0?selected:index);PlaceTools();toolbar.Visible=true;Show();Activate();Invalidate();
     }
     public void EndEdit(){
-        Hide();Editing=false;drag=-1;BackColor=TransparencyKey;RecreateHandle();
+        Hide();toolbar.Visible=false;Editing=false;drag=-1;BackColor=TransparencyKey;RecreateHandle();
     }
     public void Pause(){
         Hide();left.Clear();right.Clear();l=r=false;
@@ -118,6 +118,7 @@ class Hud:Form {
     }
     public void Sample(Rectangle area) {
         menuOnly=false;
+        for(int i=0;i<held.Length;i++)held[i]=Native.Down(codes[i]);
         if(!clock.IsRunning)clock.Start();
         long now=clock.ElapsedMilliseconds;
         bool a=Native.Down(Keys.LButton),b=Native.Down(Keys.RButton);
@@ -137,14 +138,14 @@ class Hud:Form {
             else g.DrawImageUnscaled(menuLogo,22,22);
             return;
         }
-        if(Editing)TextRenderer.DrawText(g,"Drag to move   •   Scroll to resize   •   Esc to save",Font,
-            new Rectangle(0,0,Width,50),Color.White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
-        for(int i=0;i<Tiles.Length;i++) {
+        for(int order=0;order<Tiles.Length;order++) {
+            int i=!Editing?order:order==Tiles.Length-1?selected:order>=selected?order+1:order;
             var t=Tiles[i];if(!Editing&&!t.Enabled)continue;
             var box=t.Box(Size);
             if(i==5){
                 var track=Playing?.Invoke() ?? (Editing?Track.For("sweden.ogg"):null);
                 track?.Draw(g,box,Accent,SongProgress?.Invoke()??0);
+                if(Editing)DrawFrame(g,i);
                 continue;
             }
             using(var font=new Font("Segoe UI",Math.Max(7,9*t.Scale/100f),FontStyle.Bold))
@@ -159,19 +160,23 @@ class Hud:Form {
                         TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
                 }
                 if(i==0){
-                    int w=box.Width/3,h=box.Height/3;
-                    var codes=new[]{Keys.W,Keys.A,Keys.S,Keys.D,Keys.Space};
-                    for(int j=0;j<5;j++)Draw(codes[j].ToString(),new Rectangle(
-                        box.X+(j==0?1:j==4?0:j-1)*w,box.Y+(j==0?0:j==4?2:1)*h,j==4?box.Width:w,h),
-                        !Editing && Native.Down(codes[j]));
-                } else Draw(i==1?$"{left.Count}   |   {right.Count} CPS":i==2?$"Peak   {peak} CPS":
-                    i==4?Meter.Label:clock.Elapsed.ToString(@"hh\:mm\:ss"),box);
+                    int w=box.Width/3,h=box.Height*39/101;
+                    for(int j=0;j<5;j++)Draw(j==4?"──────":codes[j].ToString(),new Rectangle(
+                        box.X+(j==0?1:j==4?0:j-1)*w,box.Y+(j==0?0:j==4?2:1)*h,j==4?box.Width:w,j==4?box.Height-2*h:h),
+                        !Editing && held[j]);
+                }else if(i==1){
+                    int half=box.Width/2;
+                    Draw($"L   {left.Count} CPS",new Rectangle(box.X,box.Y,half,box.Height),!Editing && l);
+                    Draw($"R   {right.Count} CPS",new Rectangle(box.X+half,box.Y,half,box.Height),!Editing && r);
+                }else Draw(i==2?$"PEAK    {peak} CPS":i==4?Meter.Label:
+                    $"SESSION    {(int)clock.Elapsed.TotalMinutes}:{clock.Elapsed.Seconds:00}",box);
             }
+            if(Editing)DrawFrame(g,i);
         }
         if(!Editing)g.DrawImageUnscaled(gameLogo,Width-gameLogo.Width-16,16);
     }
 }
-class Launcher:Form {
+partial class Launcher:Form {
     readonly Hud hud=new Hud();
     readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CelestialClient");
     readonly Timer timer=new Timer{Interval=16};
@@ -203,14 +208,6 @@ class Launcher:Form {
             Font=new Font("Segoe UI",size,FontStyle.Bold),ForeColor=Color.White};
         Controls.Add(label);return label;
     }
-    Button Add(string text,int x,int y,int width,Action action,bool primary=false){
-        var b=new Button{Text=text,Left=x,Top=y,Width=width,Height=40,
-            ForeColor=Color.White,BackColor=primary?blue:Color.FromArgb(28,35,47),
-            FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,TabStop=false};
-        b.FlatAppearance.BorderColor=primary?blue:Color.FromArgb(52,73,104);
-        b.FlatAppearance.MouseOverBackColor=blue;
-        b.Click+=(s,e)=>action();Controls.Add(b);return b;
-    }
     string Config=>Path.Combine(folder,"layout.txt");
     void Save(){
         try{
@@ -240,44 +237,23 @@ class Launcher:Form {
                 Capes.GamePath=Path.GetDirectoryName(actual.MainModule.FileName);
         }catch(Exception){ /* Some Windows installations restrict the game directory. */ }
     }
-    void ImportCapes(){
-        try{
-            var file=Capes.Build(folder);
-            if(file==null){
-                using(var picker=new FolderBrowserDialog{Description="Launch Minecraft once first, or select its data or resource_packs folder.",ShowNewFolderButton=false}){
-                    if(picker.ShowDialog()!=DialogResult.OK)return;
-                    Capes.GamePath=picker.SelectedPath;
-                    file=Capes.Build(folder);
-                }
-            }
-            if(file==null){status.Text="No readable player definition found. Start Minecraft and try again.";return;}
-            status.Text="Settings → Global Resources → activate Celestial Capes. Use its gear to choose Logo, Moon Banner or Happy Cat.";
-            Open(file);
-        }catch(Exception){status.Text="Could not read this Minecraft installation or create the cape pack.";}
-    }
-    void Badges(){
-        try{
-            Directory.CreateDirectory(folder);
-            var file=Path.Combine(folder,"CelestialBadges.mcpack");
-            using(var data=Assembly.GetExecutingAssembly().GetManifestResourceStream("badges"))
-            using(var output=File.Create(file))data.CopyTo(output);
-            status.Text="In Minecraft, activate Celestial Badges under Settings → Global Resources.";
-            Open(file);
-        }catch(Exception ex){status.Text=ex.Message;}
-    }
     void Resume(){
-        menu=false;WindowState=FormWindowState.Minimized;
-        if(game!=IntPtr.Zero)Native.SetForegroundWindow(game);
+        bool returnToGame=menu;
+        menu=false;closingKey=false;k=true;
+        gameMenu.Hide();music?.Hide();
+        if(returnToGame && game!=IntPtr.Zero)Native.SetForegroundWindow(game);
+        else Activate();
     }
     Music music;
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
         if(menu && music!=null && !music.IsDisposed && music.HandleArrow(key,msg))return true;
         return base.ProcessCmdKey(ref msg,key);
     }
-    public Launcher(){
+    public Launcher(string testFolder=null){
+        if(testFolder!=null)folder=testFolder;
         Text="Celestial Client";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
-        MaximizeBox=false;ClientSize=new Size(570,641);BackColor=Color.FromArgb(13,16,22);
+        MaximizeBox=false;BackColor=Color.FromArgb(13,16,22);
         Font=new Font("Segoe UI",10,FontStyle.Bold);KeyPreview=true;
         try{
             if(File.Exists(Config)){
@@ -287,82 +263,10 @@ class Launcher:Form {
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}
         hud.Accent=palette[theme];
-        Caption("C E L E S T I A L     /     W I N D O W S",23,10).ForeColor=Color.LightSkyBlue;
-        Caption("Minecraft Bedrock",53,23);
-        var launch=Add("▶    Launch game",26,111,408,()=>{
-            if(menu && Native.IsGame(game)){Resume();return;}
-            menu=false;
-            status.Text="Join a world, then press K to open Celestial.";
-            Open("minecraft://");
-        },true);
-        int firstModule=Controls.Count;
-        for(int i=0;i<hud.Tiles.Length;i++){
-            var t=hud.Tiles[i];
-            Func<string> title=()=>t.Title+(t.Enabled?"    ON":"    OFF");
-            Button b=null;
-            b=Add(title(),26+208*(i%2),207+48*(i/2),200,()=>{
-                t.Enabled=!t.Enabled;if(t==hud.Tiles[4]&&!t.Enabled)hud.Meter.Dispose();b.Text=title();b.ForeColor=t.Enabled?Color.White:Color.Gray;Save();
-            });
-            if(!t.Enabled)b.ForeColor=Color.Gray;
-        }
-        Add("Custom capes",26,450,408,ImportCapes);
-        Add("Edit layout",26,355,200,()=>{
-            var area=Screen.FromControl(this).Bounds;
-            if(menu && game!=IntPtr.Zero)area=Screen.FromHandle(game).Bounds;
-            hud.Edit(area);
-        });
-        hud.Finish=()=>{hud.EndEdit();Save();Activate();};
-        var colors=new[]{"Blue","Ice","Violet"};
-        Button color=null;
-        color=Add("HUD color   •   "+colors[theme],234,355,200,()=>{
-            theme=(theme+1)%palette.Length;hud.Accent=palette[theme];color.Text="HUD color   •   "+colors[theme];Save();
-        });
-        Add("Import badge pack",26,404,200,Badges);
-        Add("Reset layout",234,404,200,()=>{
-            int[] ys={65,225,290,355,420,975};
-            for(int i=0;i<ys.Length;i++){var t=hud.Tiles[i];t.X=16;t.Y=ys[i];t.Scale=100;}Save();
-        });
-        var moduleControls=new List<Control>();
-        for(int i=firstModule;i<Controls.Count;i++)moduleControls.Add(Controls[i]);
-        var packs=new TexturePacks(folder,Open){Visible=false};
-        Controls.Add(packs);
-        Button modulesTab=null,packsTab=null;
-        void SelectTab(bool showPacks){
-            foreach(var control in moduleControls)control.Visible=!showPacks;
-            packs.Visible=showPacks;
-            modulesTab.BackColor=showPacks?Color.FromArgb(28,35,47):blue;
-            packsTab.BackColor=showPacks?blue:Color.FromArgb(28,35,47);
-        }
-        modulesTab=Add("HUD modules",26,159,200,()=>SelectTab(false),true);
-        packsTab=Add("Texture Packs",234,159,200,()=>SelectTab(true));
-        status.SetBounds(26,508,408,82);status.ForeColor=Color.LightSteelBlue;
-        status.Font=new Font("Segoe UI",10);
-        status.Text="Requires Minecraft for Windows. Keep Celestial open while playing. Press K in a world for modules and layout.";
-        Controls.Add(status);
-        var update=Caption("Checking for updates…",594,9);
-        update.ForeColor=Color.LightSteelBlue;
-        foreach(Control control in Controls)control.Left+=110;
+        BuildLauncher();
         bool prevDown=true,nextDown=true,upHeld=true,downHeld=true;
-        hud.Playing=()=>music?.Playing;
-        hud.SongProgress=()=>music?.Progress??0;
-        var musicButton=Add("Music",10,227,110,()=>{
-            if(music==null || music.IsDisposed)music=new Music(folder);
-            music.OpenLibrary(this);
-        });
-        musicButton.Height=118;
-        musicButton.FlatAppearance.BorderSize=0;
-        musicButton.BackColor=musicButton.FlatAppearance.MouseOverBackColor=
-            musicButton.FlatAppearance.MouseDownBackColor=BackColor;
-        musicButton.TextAlign=ContentAlignment.BottomCenter;
-        musicButton.Font=new Font("Segoe UI",13,FontStyle.Bold);
-        var note=new Label{Text="♫",Font=new Font("Segoe UI Symbol",45),Dock=DockStyle.Top,
-            Height=84,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.LightSteelBlue};
-        musicButton.Controls.Add(note);
-        note.Click+=(s,e)=>musicButton.PerformClick();
-        note.MouseEnter+=(s,e)=>note.ForeColor=Color.DodgerBlue;
-        note.MouseLeave+=(s,e)=>note.ForeColor=Color.LightSteelBlue;
-        update.Width=306;
-        update.AutoEllipsis=true;
+        var update=Caption("Checking for updates…",578,9);
+        update.ForeColor=Color.LightSteelBlue;update.Font=status.Font;update.Width=260;update.AutoEllipsis=true;
         var checks=new Timer{Interval=60*60*1000};
         bool checking=false;
         Button updates=null;
@@ -378,7 +282,7 @@ class Launcher:Form {
             updates.Enabled=true;
             if(result.StartsWith("Update ready"))checks.Stop();
         }
-        updates=Add("Updates",448,588,96,()=>{
+        updates=Ui.Button(this,"Updates",396,571,96,34,()=>{
             using(var dialog=new Form{Text="Automatic updates",ClientSize=new Size(490,202),
                 BackColor=BackColor,ForeColor=ForeColor,StartPosition=FormStartPosition.CenterParent,
                 FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=Font}){
@@ -398,24 +302,31 @@ class Launcher:Form {
                 if(dialog.ShowDialog(this)==DialogResult.OK){checks.Start();CheckUpdates();}
             }
         });
-        updates.Height=34;
         checks.Tick+=(s,e)=>CheckUpdates();
-        Shown+=(s,e)=>{checks.Start();CheckUpdates();};
+        if(testFolder==null)Shown+=(s,e)=>{checks.Start();CheckUpdates();};
         FormClosed+=(s,e)=>checks.Dispose();
-        KeyDown+=(s,e)=>{if(menu && !hud.Editing && (e.KeyCode==Keys.K||e.KeyCode==Keys.Escape)){
-            e.SuppressKeyPress=true;if(!k || e.KeyCode==Keys.Escape)Resume();
-        }};
+        KeyDown+=(s,e)=>{
+            if(e.Control && e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;Launch();}
+            if(e.Control && e.KeyCode==Keys.Q)Close();
+        };
         bool playing=false,worldPanel=false;
         long panelUntil=-1;
         timer.Tick+=(s,e)=>{
-            launch.Text=menu?"Return to game":"▶    Launch game";
+            if(!attached)return;
+            if(game!=IntPtr.Zero && !Native.IsWindow(game)){
+                game=IntPtr.Zero;
+                if(hud.Editing){hud.EndEdit();Save();}
+                if(menu)Resume();
+                playing=worldPanel=false;hud.ResetSession();music?.Stop();
+            }
             if(hud.Editing)return;
             var h=Native.GetForegroundWindow();
             if(h!=last){
                 last=h;focusedGame=h!=IntPtr.Zero && Native.IsGame(h);since=0;
                 if(focusedGame){
                     if(game!=h)worldPanel=false;
-                    game=h;menu=false;SelectGame(h);
+                    if(menu){menu=false;gameMenu.Hide();music?.Hide();}
+                    game=h;SelectGame(h);RememberGame();
                 }
             }
             var pt=Point.Empty;
@@ -431,7 +342,7 @@ class Launcher:Form {
                 if(hasArea)hud.ShowMenuLogo(new Rectangle(pt,rect.Size),worldPanel);
                 else hud.Pause();
                 since=0;prevDown=nextDown=upHeld=downHeld=true;
-                k=menu && h==Handle && Native.Down(Keys.K);return;
+                k=menu;return;
             }
             if(since==0)since=watch.ElapsedMilliseconds;
             bool pressed=Native.Down(Keys.K);
@@ -449,13 +360,12 @@ class Launcher:Form {
                 if(volumeStep!=0)music.AdjustVolume(volumeStep);
             }
             if(open){
-                hud.Pause();menu=true;WindowState=FormWindowState.Normal;
-                Activate();Native.SetForegroundWindow(Handle);return;
+                hud.Pause();menu=true;Home();return;
             }
             if(hud.Tiles[4].Enabled && gamePid>0)hud.Meter.Start(gamePid,folder);
             hud.Sample(new Rectangle(pt,rect.Size));
         };
-        FormClosed+=(s,e)=>{timer.Dispose();music?.Dispose();hud.Meter.Dispose();hud.Dispose();};
+        FormClosed+=(s,e)=>{menu=false;timer.Dispose();gameMenu.Dispose();music?.Dispose();hud.Meter.Dispose();hud.Dispose();};
         timer.Start();
     }
 }

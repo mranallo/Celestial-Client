@@ -42,6 +42,12 @@ cmake --install build --prefix "$HOME/.local"
 
 Tests cover the offscreen launcher, HUD visibility and rolling counters, and combo rules. Verify overlay placement, FPS and combat events in a real game before relying on them.
 
+## Linux updates
+
+The installed Linux launcher checks the selected release feed at startup and hourly. Use **Updates** to set the repository or clear the address to turn off checks. Signed Linux updates are staged in the user data directory and run on the next launch. Direct CMake build launches keep running the development binary. The Linux package requires the same system libraries as a local build.
+
+For the release maintainer, run `bin/linux-release` after building and then `python3 -B tests/linux-updates.py`. The packager requires the original signing key. The local outputs are `build/Celestial-linux-x86_64.zip` and `build/Celestial-linux-x86_64.release`. The Windows publishing helper handles only the Windows files. Linux updates require attaching both Linux assets to the same release.
+
 ## Bedrock 1.21.114.1 text input on this machine
 
 The local game wrapper selects Linux runtime 1.7.6 when Celestial passes the game directory for 1.21.114.1. Other versions retain the default runtime. This works around [upstream issue 2034](https://github.com/minecraft-linux/mcpelauncher-manifest/issues/2034). The compatibility runtime lives under `~/.local/opt/bedrock/compat-1.7.6` alongside a backup of the original wrapper. This machine-specific setup is separate from the Celestial build.

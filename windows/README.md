@@ -4,8 +4,11 @@ Send only Celestial.exe. It is a portable Windows Forms app targeting .NET Frame
 
 1. Save Celestial.exe to a folder you can find again and double-click it.
 2. Click Launch game. Keep Celestial open while you play.
-3. Press K during gameplay to bring up the controls. Use Edit layout to drag modules, scroll to resize, and press Escape to save. Return to game restores focus.
-4. Optional badges require Import badge pack, then activation in Minecraft under Settings → Global Resources. The pack has a fixed list and no editor. Bedrock updates may change the supported UI bindings.
+3. Press **K** in a world to open the Celestial Menu. Pick **Modules**, **Layout**, **Cosmetics** or the music note. Press **Esc** to return to the menu or **K** to resume. The search field accepts normal typing.
+4. Use the three dots beside a module to edit its position and size. Scroll or use the minus and plus buttons to resize from 50% to 250%. The toolbar can move between the top and bottom edges.
+5. In **Texture Packs**, preview the included packs, import your own or download a community pack. With Minecraft closed, enable a single texture pack. When the launcher cannot identify one Bedrock profile, import using **Open in game** and manage Global Resources in Minecraft.
+6. The **Combos** button opens the optional behavior pack. The world owner must activate it.
+7. When the Bedrock profile is available the launcher installs the fixed badge pack at launch. Only the Linux edition has a gamertag editor. Bedrock updates may change the supported UI bindings.
 
 The HUD uses foreground process and hidden cursor checks to approximate gameplay. Fullscreen presentation and cursor behavior require verification on Windows. Try windowed mode if the HUD is hidden. Input checks cover movement, space, mouse buttons and the menu key during gameplay. The app stores module layout and color under %LOCALAPPDATA%\\CelestialClient. A replacement executable can reuse those preferences.
 
@@ -15,11 +18,11 @@ Run `windows/test.sh` from the project checkout with the Linux project's Qt deve
 
 Before wider distribution, test the Windows executable against an installed retail game, including input in chat, window switching, layout persistence, multiple display scales and resource pack activation. The Windows implementation differs from Linux as described below.
 
-## Windows 0.2.0
+## Frame rate and cosmetics
 
 FPS uses the bundled Intel PresentMon 2.6.1 x64 console program. Its license is embedded and extracted beside the helper. The FPS tile samples Minecraft's presentation intervals over roughly half a second. Windows tracing permissions may prevent capture. The launcher doesn't request elevation. Toggle FPS off to stop the helper.
 
-For capes, launch the game once, then choose Custom capes. If prompted, choose the installed game's data folder containing resource_packs. The pack is generated locally from readable player definitions. In Minecraft, activate Celestial Capes under Settings → Global Resources and use the gear to pick a design. Remove conflicting capes and check in third person. Happy Cat uses one frame. Game updates, unreadable Windows installation folders and servers enforcing their own packs can prevent the capes from working.
+Choose Celestial Logo, Launcher Banner or Happy Cat under **Cosmetics**. Windows saves the selection for the next launch through Celestial. Close Minecraft first. Linux can switch the texture live through its launcher extension. Windows generates a local resource pack with a render controller for third-person capes and samples the Happy Cat animation at 10 fps. Unequip any official cape and elytra. If prompted, select the game folder containing the player definition. Older manually imported Celestial Capes packs may need removal through Minecraft's Storage settings.
 
 ## Publishing signed releases
 
@@ -41,12 +44,12 @@ To publish on GitHub, create a public release in the chosen repository, attach b
 
 Celestial checks at startup and hourly while open. A verified newer copy is staged under %LOCALAPPDATA%\CelestialClient\Updates. Reopening the original executable launches that copy. The launcher verifies the signature and executable hash again before starting it. Settings and playlists remain in the same user folder. A failed download leaves the current launcher running.
 
-## Windows 0.3.0 music
+## Music
 
-Open Music and add tracks to the playlist in the desired order. Use the arrows to move songs and Play here to start at a particular track. Close the player window to keep listening. If automatic discovery fails, use Choose folder to select an accessible Minecraft sounds/music directory containing Ogg Vorbis files. Set the in-game Music volume to zero to avoid overlap. The playlist stores relative paths. Audio files remain on the player's computer.
+Open Music and add tracks to the playlist in the desired order. Click a playlist song to start it. Use the row buttons to reorder or remove songs. Left restarts the current song after ten seconds or skips back earlier. Right advances, and Up and Down adjust volume. Close the player window to keep listening. If automatic discovery fails, use Choose folder to select an accessible Minecraft sounds/music directory containing Ogg Vorbis files. Set the in-game Music volume to zero to avoid overlap. The playlist stores relative paths. Audio files remain on the player's computer.
 
 This build embeds NAudio and NVorbis. See NAudio-license.txt and NVorbis-license.txt for notices.
 
-## Windows 0.4.0 Now Playing
+## Now Playing
 
 Now Playing is enabled by default. Use Edit layout to reposition or resize the card. Both builds use assets/tracks.tsv to match Bedrock filenames to credits. The album thumbnail source URLs and Apple collection identifiers are in assets/covers/sources.txt. Unrecognized local files use the filename and an unknown artist label.

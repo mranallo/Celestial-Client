@@ -41,7 +41,7 @@ class WindowsLayoutTest {
             throw new Exception("Player definition");
         Console.WriteLine("FPS and update checks passed");
         var tile=new Tile("Keystrokes",65);
-        foreach(int scale in new[]{50,100,200}){
+        foreach(int scale in new[]{50,100,200,250}){
             tile.Scale=scale;
             foreach(var s in new[]{new Size(168,92),new Size(1920,1080),new Size(3840,2160)}){
                 foreach(var p in new[]{new Point(-100,-100),new Point(600,320),new Point(5000,5000)}){
@@ -55,6 +55,13 @@ class WindowsLayoutTest {
                 }
             }
         }
+        var music=new Tile("Now Playing",0);
+        var screen=new Size(1920,1080);
+        if(music.Box(screen).Right!=1896 || music.Box(screen).Bottom!=1056)throw new Exception("Music margins");
+        music.Zoom(180);
+        if(music.Scale!=250)throw new Exception("Maximum scale");
+        music.Move(Point.Empty,screen);music.Reset();
+        if(music.Scale!=100 || music.Box(screen).Right!=1896)throw new Exception("Reset layout");
         Console.WriteLine("Layout checks passed");
     }
 }

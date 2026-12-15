@@ -1,0 +1,189 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+static class Ui {
+    internal static readonly Color Surface=Color.FromArgb(16,20,28),Blue=Color.FromArgb(52,126,242),Muted=Color.FromArgb(160,181,209);
+    public static void Round(Control control,int radius,Color border){
+        GraphicsPath Outline(){
+            int d=radius*2,w=control.Width-1,h=control.Height-1;
+            var path=new GraphicsPath();
+            path.AddArc(0,0,d,d,180,90);path.AddArc(w-d,0,d,d,270,90);
+            path.AddArc(w-d,h-d,d,d,0,90);path.AddArc(0,h-d,d,d,90,90);
+            path.CloseFigure();return path;
+        }
+        void Shape(){
+            using(var path=Outline()){
+                var old=control.Region;control.Region=new Region(path);old?.Dispose();
+            }
+        }
+        Shape();control.SizeChanged+=(s,e)=>Shape();
+        control.Paint+=(s,e)=>{
+            e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+            using(var path=Outline())
+            using(var pen=new Pen(border))e.Graphics.DrawPath(pen,path);
+        };
+    }
+    public static Font Font(int size)=>new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel);
+    public static Label Text(Control parent,string text,int x,int y,int w,int h,int size=14,bool center=false){
+        var label=new Label{Text=text,Font=Font(size),ForeColor=Color.White,BackColor=Color.Transparent,
+            AutoEllipsis=true,TextAlign=center?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft};
+        label.SetBounds(x,y,w,h);parent.Controls.Add(label);return label;
+    }
+    public static Button Button(Control parent,string text,int x,int y,int w,int h,Action click,bool primary=false){
+        var b=new Button{Text=text,UseMnemonic=false,Font=Font(13),FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,TabStop=false,
+            BackColor=primary?Blue:Color.FromArgb(20,24,32),ForeColor=Color.White};
+        b.FlatAppearance.BorderColor=primary?Color.FromArgb(117,173,255):Color.FromArgb(48,61,81);
+        b.FlatAppearance.MouseOverBackColor=Color.FromArgb(36,94,176);
+        b.SetBounds(x,y,w,h);
+        if(parent is TexturePacks || (parent.Width==464 && h>30) || (parent.Width==350 && h==48) || (parent is Launcher)){
+            b.FlatAppearance.BorderSize=0;
+            if(!primary && parent.Width!=350)b.BackColor=Color.FromArgb(27,37,52);
+            Round(b,9,b.FlatAppearance.BorderColor);
+        }
+        b.Click+=(s,e)=>click();parent.Controls.Add(b);return b;
+    }
+    public static Panel Panel(Control parent,int x,int y,int w,int h){
+        var p=new Panel{BackColor=Surface};p.SetBounds(x,y,w,h);parent.Controls.Add(p);
+        Round(p,w>=350?14:6,Color.FromArgb(54,84,128));
+        return p;
+    }
+    public static Bitmap Art(string name){
+        using(var stream=typeof(Ui).Assembly.GetManifestResourceStream(name))
+        using(var image=Image.FromStream(stream))return new Bitmap(image);
+    }
+    public static void Logo(Control parent,int x,int y,int size){
+        var image=Art("watermark");
+        var mark=new PictureBox{Image=image,BackColor=Color.Transparent,SizeMode=PictureBoxSizeMode.Zoom};
+        mark.SetBounds(x,y,size,size);mark.Disposed+=(s,e)=>image.Dispose();parent.Controls.Add(mark);
+    }
+    public static void Clear(Control parent){
+        while(parent.Controls.Count>0)parent.Controls[0].Dispose();
+    }
+}
+
+partial class Launcher {
+    readonly Button[] switches=new Button[6];
+    readonly Form gameMenu=new Form{FormBorderStyle=FormBorderStyle.None,StartPosition=FormStartPosition.Manual,
+        ShowInTaskbar=false,TopMost=true,KeyPreview=true,BackColor=Color.Magenta,TransparencyKey=Color.Magenta};
+    bool attached,closingKey;
+    string page;
+    Button attach,launch;
+    void Toggle(int i){
+        var tile=hud.Tiles[i];tile.Enabled=!tile.Enabled;
+        if(i==4 && !tile.Enabled)hud.Meter.Dispose();
+        switches[i].Invalidate();Save();
+    }
+    void SetAttached(bool on){
+        attached=on;
+        attach.Text=on?"Stop HUD":"Attach HUD";
+        if(on)status.Text="HUD ready • Join a world to see your modules";
+        else{
+            hud.ResetSession();music?.Stop();status.Text="HUD stopped";
+        }
+        last=IntPtr.Zero;focusedGame=false;since=0;
+    }
+    void InitMenu(){
+        gameMenu.FormClosing+=(s,e)=>{
+            if(e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Resume();}
+        };
+        gameMenu.KeyDown+=(s,e)=>{
+            if(e.KeyCode==Keys.K){e.SuppressKeyPress=true;closingKey=true;}
+            else if(e.KeyCode==Keys.Escape){
+                e.SuppressKeyPress=true;
+                if(page=="home" || !menu)Resume();else Home();
+            }
+            else if(music!=null && music.HandleArrow(e.KeyCode,new Message()))e.SuppressKeyPress=true;
+        };
+        gameMenu.KeyUp+=(s,e)=>{if(e.KeyCode==Keys.K && closingKey)Resume();};
+        hud.Finish=close=>{
+            hud.EndEdit();Save();
+            if(close)Resume();else Home();
+        };
+    }
+    void Page(string name,int width,int height){
+        page=name;closingKey=false;
+        gameMenu.Hide();Ui.Clear(gameMenu);
+        var screen=menu?Screen.FromHandle(game).Bounds:Screen.FromControl(this).WorkingArea;
+        gameMenu.ClientSize=new Size(width,height);
+        gameMenu.Location=new Point(screen.Left+(screen.Width-width)/2-(name=="home"?62:0),screen.Top+(screen.Height-height)/2);
+    }
+    void Present(){
+        gameMenu.Show();gameMenu.Activate();
+        if(Environment.OSVersion.Platform==PlatformID.Win32NT)Native.SetForegroundWindow(gameMenu.Handle);
+    }
+    void Home(){
+        if(!menu){Resume();return;}
+        Page("home",474,344);
+        var p=Ui.Panel(gameMenu,124,0,350,344);
+        Ui.Logo(p,158,22,34);
+        Ui.Text(p,"Celestial Menu",0,58,350,38,23,true);
+        Ui.Button(p,"Modules",26,111,298,48,()=>Modules(0));
+        Ui.Button(p,"Layout",26,169,298,48,()=>Edit(-1));
+        Ui.Button(p,"Cosmetics",26,227,298,48,Wardrobe);
+        Ui.Text(p,"K or Esc to close",0,300,350,26,12,true).ForeColor=Ui.Muted;
+        var note=Ui.Button(gameMenu,"♫",0,112,104,120,OpenMusic);
+        note.FlatAppearance.BorderSize=0;note.BackColor=note.FlatAppearance.MouseOverBackColor=Color.Magenta;
+        note.ForeColor=Color.FromArgb(167,205,255);note.Font=Ui.Font(64);note.TextAlign=ContentAlignment.TopCenter;
+        var title=Ui.Text(note,"Music",0,86,104,28,17,true);
+        title.Click+=(s,e)=>OpenMusic();
+        note.MouseEnter+=(s,e)=>note.ForeColor=Ui.Blue;
+        note.MouseLeave+=(s,e)=>note.ForeColor=Color.FromArgb(167,205,255);
+        Present();
+    }
+    void Edit(int index){
+        gameMenu.Hide();
+        hud.Edit(Screen.FromHandle(game).Bounds,index);
+    }
+    void OpenMusic(){
+        if(music==null || music.IsDisposed){
+            music=new Music(folder);
+            music.CloseMenu=Resume;
+            music.VisibleChanged+=(s,e)=>{if(!music.Visible && menu && page=="music" && !IsDisposed)Home();};
+        }
+        page="music";
+        gameMenu.Hide();
+        music.OpenLibrary(Screen.FromHandle(game).Bounds);
+    }
+    void Modules(int category){
+        Page("modules",498,338);
+        var groups=new[]{"All modules","Performance","Input","Session"};
+        int[] categories={2,2,2,3,1,3};
+        var left=Ui.Panel(gameMenu,0,0,224,330);
+        Ui.Logo(left,16,13,23);
+        Ui.Text(left,"CELESTIAL",47,0,170,48);
+        for(int j=0;j<4;j++){
+            int filter=j;
+            Ui.Button(left,groups[j],1,48+j*42,222,42,()=>Modules(filter),category==j);
+        }
+        var colors=new[]{"Blue","Ice","Violet"};
+        Ui.Button(left,"HUD color   •   "+colors[theme],1,216,222,28,()=>{
+            theme=(theme+1)%palette.Length;hud.Accent=palette[theme];Save();Modules(category);
+        });
+        Ui.Button(left,"Edit layout",1,244,118,42,()=>Edit(-1));
+        Ui.Button(left,"Reset all",119,244,104,42,()=>{foreach(var t in hud.Tiles)t.Reset();Save();});
+        Ui.Button(left,"Back",1,286,222,42,Home);
+        var indices=Hud.Order.Where(i=>category==0 || category==categories[i]).ToArray();
+        var right=Ui.Panel(gameMenu,238,0,260,86+42*indices.Length);
+        Ui.Text(right,groups[category],16,0,230,48);
+        var count=Ui.Text(right,"",16,right.Height-38,236,38,12);
+        void RefreshCount(){count.Text=hud.Tiles.Count(t=>t.Enabled)+" of 6 active     •     Auto-saved";}
+        RefreshCount();count.ForeColor=Ui.Muted;
+        int y=48;
+        foreach(int i in indices){
+            var tile=hud.Tiles[i];
+            Button toggle=null;
+            void Display(){
+                toggle.ForeColor=tile.Enabled?Color.FromArgb(101,175,255):Color.LightGray;
+                toggle.Text="   "+(tile.Enabled?"●   ":"○   ")+tile.Title;
+            }
+            toggle=Ui.Button(right,"",1,y,215,42,()=>{Toggle(i);Display();RefreshCount();});
+            toggle.TextAlign=ContentAlignment.MiddleLeft;Display();
+            Ui.Button(right,"⋮",216,y,43,42,()=>Edit(i));y+=42;
+        }
+        Present();
+    }
+}

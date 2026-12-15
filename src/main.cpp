@@ -1,6 +1,7 @@
 // Celestial Client desktop launcher
 
 #include <QGuiApplication>
+#include <QFile>
 #include <QIcon>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -20,7 +21,9 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("celestial");
     app.setOrganizationName("Celestial");
-    app.setApplicationVersion("0.1.0");
+    QFile version(":/version");
+    if(version.open(QIODevice::ReadOnly))app.setApplicationVersion(QString::fromUtf8(version.readAll()).trimmed());
+    if(Backend::startCached())return 0;
 
     // Matches the window to celestial.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers

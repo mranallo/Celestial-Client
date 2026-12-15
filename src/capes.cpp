@@ -18,6 +18,30 @@ const QString controllerId = "controller.render.celestial.cape";
 
 const QString happyCat = ":/happy-cat.gif";
 
+void drawBanner(QPainter &p) {
+    QRadialGradient sky(389,61,200);
+    sky.setColorAt(0,QColor("#4382df"));
+    sky.setColorAt(.45,QColor("#1c3868"));
+    sky.setColorAt(1,QColor("#111925"));
+    p.fillRect(0,0,464,160,sky);
+    qint64 seed=42;
+    auto random = [&] { seed=seed*16807%2147483647; return seed/2147483647.; };
+    for (int j=0;j<155;j++) {
+        QColor star(random()>.7 ? "#c3deff" : "#6c93ce");
+        double x=245+random()*215;
+        p.fillRect(QRectF(x,random()*140,1.6,1.6),star);
+    }
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#d7eaff"));
+    p.drawEllipse(QPoint(389,61),34,34);
+    p.setRenderHint(QPainter::Antialiasing,false);
+    const QColor hills[] = {QColor("#295192"),QColor("#172e57"),QColor("#0b1426")};
+    for (int k=0;k<3;k++) for (int i=214;i<470;i+=9) {
+        double h=90+20*k+std::sin(i/47.+k)*21+std::sin(i/18.)*7+random()*8;
+        p.fillRect(i,int(h/7)*7,9,160,hills[k]);
+    }
+}
+
 QImage face(int design) {
     if (design>=3) return QImage(happyCat).copy(2,0,160,256);
     QImage image(160,256,QImage::Format_ARGB32);
@@ -44,27 +68,7 @@ QImage face(int design) {
         // Portrait crop of the launcher's moon, seeded stars and stepped hills.
         p.scale(1.6,1.6);
         p.translate(-339,0);
-        QRadialGradient sky(389,61,200);
-        sky.setColorAt(0,QColor("#4382df"));
-        sky.setColorAt(.45,QColor("#1c3868"));
-        sky.setColorAt(1,QColor("#111925"));
-        p.fillRect(339,0,100,160,sky);
-        qint64 seed=42;
-        auto random = [&] { seed=seed*16807%2147483647; return seed/2147483647.; };
-        for (int j=0;j<155;j++) {
-            QColor star(random()>.7 ? "#c3deff" : "#6c93ce");
-            double x=245+random()*215;
-            p.fillRect(QRectF(x,random()*140,1.6,1.6),star);
-        }
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor("#d7eaff"));
-        p.drawEllipse(QPoint(389,61),34,34);
-        p.setRenderHint(QPainter::Antialiasing,false);
-        const QColor hills[] = {QColor("#295192"),QColor("#172e57"),QColor("#0b1426")};
-        for (int k=0;k<3;k++) for (int i=214;i<470;i+=9) {
-            double h=90+20*k+std::sin(i/47.+k)*21+std::sin(i/18.)*7+random()*8;
-            p.fillRect(i,int(h/7)*7,9,160,hills[k]);
-        }
+        drawBanner(p);
     }
     return image;
 }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtMultimedia
+import QtQuick.Dialogs
 
 Rectangle {
     id: panel
@@ -26,7 +27,8 @@ Rectangle {
     function title(id) { return info(id).title }
     onVisibleChanged: {
         if (!visible) { search.focus = false; return }
-        library = backend.musicLibrary()
+        const custom=settings.musicFolder.toString() ? backend.folderTracks(settings.musicFolder) : ({})
+        library = Object.keys(custom).length ? custom : backend.musicLibrary()
         if (current < 0) {
             try { queue = JSON.parse(settings.playlist).filter(id=>library[id]) }
             catch (_) { queue = [] }
@@ -215,6 +217,20 @@ Rectangle {
         }
         Btn { label: "▶"; enabled: panel.current>=0 && (panel.settings.musicLoop || panel.current+1<panel.queue.length); onClicked: panel.skip(1) }
         Btn { width: 62; label: "Stop"; onClicked: panel.stop() }
+        Btn { width: 125; label: "Choose folder"; onClicked: folderPicker.open() }
+    }
+    FolderDialog {
+        id: folderPicker
+        title: "Select a folder containing Minecraft OGG music"
+        onAccepted: {
+            const songs=backend.folderTracks(selectedFolder)
+            if(!Object.keys(songs).length){ panel.problem="No OGG tracks in this folder."; return }
+            panel.stop()
+            panel.problem=""
+            panel.library=songs
+            panel.settings.musicFolder=selectedFolder
+            panel.save(panel.queue.filter(id=>songs[id]))
+        }
     }
     Txt {
         anchors.right: volumeSlider.left; anchors.rightMargin: 5; anchors.verticalCenter: volumeSlider.verticalCenter
@@ -223,7 +239,7 @@ Rectangle {
     Slider {
         id: volumeSlider
         anchors.right: parent.right; anchors.rightMargin: 16; y: parent.height-61
-        width: Math.min(180,parent.width-330); height: 40
+        width: Math.max(50,Math.min(180,parent.width-450)); height: 40
         value: panel.settings.musicVolume
         onMoved: panel.settings.musicVolume=value
     }

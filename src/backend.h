@@ -58,12 +58,16 @@ class Backend : public QObject {
     Q_PROPERTY(bool ready READ ready CONSTANT)
 public:
     Backend();
+    static bool startCached();
+    Q_INVOKABLE void checkUpdates(const QString &feed);
     static QString gameDirectory(const QDir &versions);
     ~Backend();
     bool monitoring() const { return timer.isActive(); }
     bool ready() const { return !program.isEmpty(); }
     Q_INVOKABLE QString gameVersion() const;
     Q_INVOKABLE QVariantMap musicLibrary() const;
+    Q_INVOKABLE QVariantMap folderTracks(const QUrl &folder) const;
+    Q_INVOKABLE void showCombos();
     Q_INVOKABLE QVariantMap trackCatalog() const;
     Q_INVOKABLE QVariantList packPreview(const QString &id) const;
     Q_INVOKABLE QVariantList texturePacks() const;
@@ -81,6 +85,7 @@ public:
     Q_INVOKABLE void configure(QWindow *window, bool interactive);
     Q_INVOKABLE void monitor(bool on);
 signals:
+    void updateChecked(const QString &result);
     void changed();
     void menuRequested();
     void trackRequested(int direction);
@@ -94,6 +99,7 @@ private:
     QString status, program;
     int keys=0,left=0,right=0,fps=-1,peak=0,seconds=0;
     bool active=false, gameFocused=false, worldPanel=false;
+    bool checking=false;
     QTimer timer;
     QElapsedTimer elapsed;
     Counter l,r,frames;

@@ -23,7 +23,7 @@ class Music:Form {
     readonly List<string> library=new List<string>(),queue=new List<string>();
     readonly ListBox tracks=new ListBox(),list=new ListBox();
     readonly TextBox search=new TextBox();
-    readonly Label now=new Label();
+    readonly Label now=new Label(),playlistLabel;
     readonly Button toggle;
     readonly TrackBar volume=new TrackBar{Minimum=0,Maximum=100,Value=50,TickStyle=TickStyle.None};
     WaveOutEvent output;
@@ -68,11 +68,11 @@ class Music:Form {
         return true;
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys key){
-        if(!search.Focused && (!volume.Focused || key==Keys.Up || key==Keys.Down) && HandleArrow(key,msg))return true;
+        if(!search.Focused && HandleArrow(key,msg))return true;
         return base.ProcessCmdKey(ref msg,key);
     }
     void Next()=>Play(looping && current+1==queue.Count?0:current+1);
-    string root;
+    readonly Dictionary<string,string> paths=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
     string Playlist=>Path.Combine(folder,"playlist.txt");
     string Title(string path)=>Track.For(path).Title;
     Track selectedTrack;
@@ -88,8 +88,9 @@ class Music:Form {
         public override string ToString()=>text;
     }
     void RefreshList(int selected){
+        playlistLabel.Text="My playlist   ·   "+queue.Count;
         list.Items.Clear();
-        for(int i=0;i<queue.Count;i++)list.Items.Add((i==current?"♫  ":"")+(i+1)+".  "+Title(queue[i]));
+        for(int i=0;i<queue.Count;i++)list.Items.Add((i+1)+".  "+Title(queue[i]));
         if(selected>=0 && selected<queue.Count)list.SelectedIndex=selected;
     }
     void Save(int selected){
@@ -104,11 +105,12 @@ class Music:Form {
         if(current==i)current=j;else if(current==j)current=i;
         Save(j);
     }
-    void Stop(){
+    public Action CloseMenu;
+    public void Stop(){
         var old=output;output=null;current=-1;
         if(old!=null){old.Stop();old.Dispose();}
         source?.Dispose();source=null;clock.Stop();UpdateProgress();
-        toggle.Text="Play";now.Text="Select a song and click Add to playlist.";
+        toggle.Text="Play";now.Text="Select a song to add it to your playlist.";
         RefreshList(list.SelectedIndex);
     }
     void Play(int i){
@@ -117,7 +119,7 @@ class Music:Form {
         try{
             current=i;
             selectedTrack=Track.For(queue[i]);
-            source=new SongSource(Path.Combine(root,queue[i]));
+            source=new SongSource(paths[queue[i]]);
             var device=new WaveOutEvent();
             output=device;
             device.Init(new NAudio.Wave.SampleProviders.SampleToWaveProvider(source));
@@ -133,10 +135,21 @@ class Music:Form {
     bool Scan(string path){
         if(string.IsNullOrEmpty(path)||!Directory.Exists(path))return false;
         try{
-            var files=Directory.GetFiles(path,"*.ogg",SearchOption.AllDirectories);
-            if(files.Length==0)return false;
-            root=path.TrimEnd('\\')+"\\";
-            library.Clear();library.AddRange(files.Select(f=>f.Substring(root.Length)).OrderBy(Title));
+            string root=path.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
+            var roots=new List<string>{root};
+            var packDir=Directory.GetParent(path.TrimEnd(Path.DirectorySeparatorChar))?.Parent;
+            if(packDir!=null && (packDir.Name=="vanilla_music" || packDir.Name=="vanilla") && packDir.Parent!=null){
+                roots.Clear();
+                foreach(var pack in new[]{"vanilla","vanilla_music"})
+                    roots.Add(Path.Combine(packDir.Parent.FullName,pack,"sounds","music")+Path.DirectorySeparatorChar);
+            }
+            var found=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var dir in roots)if(Directory.Exists(dir))
+                foreach(var file in Directory.GetFiles(dir,"*.ogg",SearchOption.AllDirectories))
+                    found[file.Substring(dir.Length)]=file;
+            if(found.Count==0)return false;
+            paths.Clear();foreach(var item in found)paths.Add(item.Key,item.Value);
+            library.Clear();library.AddRange(paths.Keys.OrderBy(Title));
             ShowTracks();queue.Clear();
             if(File.Exists(Playlist))queue.AddRange(File.ReadAllLines(Playlist).Where(library.Contains));
             RefreshList(-1);
@@ -145,17 +158,22 @@ class Music:Form {
             return true;
         }catch(Exception){return false;}
     }
-    public void OpenLibrary(Form owner){
+    public void OpenLibrary(Rectangle area){
         if(library.Count==0){
             var config=Path.Combine(folder,"music-folder.txt");
             try{if(File.Exists(config))Scan(File.ReadAllText(config));}catch(IOException){}
             if(library.Count==0 && Capes.GamePath!=null){
-                foreach(var pack in new[]{"vanilla_music","vanilla"})
-                    if(Scan(Path.Combine(Capes.GamePath,"data","resource_packs",pack,"sounds","music")))break;
+                foreach(string prefix in new[]{@"data\resource_packs","resource_packs",""}){
+                    foreach(var pack in new[]{"vanilla_music","vanilla"})
+                        if(Scan(Path.Combine(Capes.GamePath,prefix,pack,"sounds","music")))break;
+                    if(library.Count>0)break;
+                }
             }
             if(library.Count==0)now.Text="Choose the Minecraft sounds\\music folder to find local OGG tracks.";
         }
-        Show(owner);Activate();
+        StartPosition=FormStartPosition.Manual;
+        Location=new Point(area.Left+(area.Width-Width)/2,area.Top+(area.Height-Height)/2);
+        Show();Activate();tracks.Focus();
     }
     Button Btn(string text,int x,int y,int w,Action click){
         var b=new Button{Text=text,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(28,38,55),ForeColor=Color.White};
@@ -164,43 +182,77 @@ class Music:Form {
         b.SetBounds(x,y,w,38);b.Click+=(s,e)=>click();Controls.Add(b);return b;
     }
     public Music(string data){
-        folder=data;Text="Celestial Music";ClientSize=new Size(730,492);StartPosition=FormStartPosition.CenterParent;
+        folder=data;Text="Celestial Music";ClientSize=new Size(830,550);StartPosition=FormStartPosition.CenterParent;
         BackColor=Color.FromArgb(14,18,26);ForeColor=Color.White;Font=new Font("Segoe UI",10);
-        FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;KeyPreview=true;
+        FormBorderStyle=FormBorderStyle.None;TopMost=true;ShowInTaskbar=false;MaximizeBox=false;MinimizeBox=false;KeyPreview=true;
         FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-        KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape||(!search.Focused&&e.KeyCode==Keys.K)){Hide();e.SuppressKeyPress=true;}};
-        Controls.Add(new Label{Text="Search Minecraft music",Left=18,Top=14,Width=310});
-        Controls.Add(new Label{Text="My playlist",Left=376,Top=14,Width=310});
-        search.SetBounds(18,42,334,30);search.TextChanged+=(s,e)=>ShowTracks();Controls.Add(search);
-        tracks.SetBounds(18,80,334,248);list.SetBounds(376,42,336,286);
+        KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape){if(search.Focused){search.Clear();tracks.Focus();}else Hide();e.SuppressKeyPress=true;}
+            else if(!search.Focused && e.KeyCode==Keys.K){e.SuppressKeyPress=true;CloseMenu?.Invoke();}};
+        Btn("‹  Back",18,16,74,Hide);
+        Ui.Text(this,"♫   Music",108,16,285,34,22);
+        var order=Ui.Text(this,"",584,16,224,34,14);
+        order.ForeColor=Ui.Muted;order.TextAlign=ContentAlignment.MiddleRight;
+        search.SetBounds(26,74,370,28);
+        search.BackColor=Color.FromArgb(11,16,24);search.ForeColor=Color.White;
+        search.BorderStyle=BorderStyle.None;
+        var searchBox=new Panel{BackColor=search.BackColor};searchBox.SetBounds(18,66,389,39);
+        search.Location=new Point(10,10);
+        search.TextChanged+=(s,e)=>ShowTracks();
+        searchBox.Controls.Add(search);Controls.Add(searchBox);
+        var placeholder=Ui.Text(searchBox,"Search Minecraft music",10,4,355,31);
+        placeholder.ForeColor=Ui.Muted;placeholder.BringToFront();
+        placeholder.Click+=(s,e)=>search.Focus();
+        search.GotFocus+=(s,e)=>placeholder.Visible=false;
+        search.LostFocus+=(s,e)=>placeholder.Visible=search.TextLength==0;
+        playlistLabel=Ui.Text(this,"My playlist   ·   0",425,66,260,39);
+        tracks.SetBounds(18,116,389,306);list.SetBounds(423,116,389,306);
         foreach(var box in new[]{tracks,list}){
-            box.BackColor=Color.FromArgb(22,30,42);box.ForeColor=Color.White;
+            box.BackColor=Ui.Surface;box.ForeColor=Color.White;
+            box.DrawMode=DrawMode.OwnerDrawFixed;box.ItemHeight=43;
             box.BorderStyle=BorderStyle.None;box.IntegralHeight=false;Controls.Add(box);
+            box.DrawItem+=(s,e)=>{
+                if(e.Index<0 || e.Index>=box.Items.Count)return;
+                bool libraryRow=box==tracks;
+                var bounds=e.Bounds;bounds.Height-=3;
+                using(var fillColor=new SolidBrush(!libraryRow && current==e.Index?Color.FromArgb(33,71,122):Color.FromArgb(22,30,42)))
+                    e.Graphics.FillRectangle(fillColor,bounds);
+                TextRenderer.DrawText(e.Graphics,box.Items[e.Index].ToString(),Font,
+                    new Rectangle(10,bounds.Y,box.ClientSize.Width-(libraryRow?58:132),40),Color.White,
+                    TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
+                string[] actions=libraryRow?new[]{"+"}:new[]{"×","↓","↑"};
+                for(int i=0;i<actions.Length;i++){
+                    var rect=new Rectangle(box.ClientSize.Width-38*(i+1),bounds.Y+4,32,32);
+                    using(var bg=new SolidBrush(Color.FromArgb(26,34,48)))e.Graphics.FillRectangle(bg,rect);
+                    TextRenderer.DrawText(e.Graphics,actions[i],Font,rect,Color.LightSkyBlue,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+                }
+            };
         }
-        Action add=()=>{if(tracks.SelectedItem is Entry t){queue.Add(t.Id);Save(queue.Count-1);}};
-        tracks.DoubleClick+=(s,e)=>add();list.DoubleClick+=(s,e)=>Play(list.SelectedIndex);
-        Btn("Add to playlist",18,340,164,add);
-        Btn("Choose folder",190,340,162,()=>{
-            using(var picker=new FolderBrowserDialog{ShowNewFolderButton=false}){
-                if(picker.ShowDialog()!=DialogResult.OK)return;
-                Stop();if(!Scan(picker.SelectedPath))now.Text="No playable OGG tracks found.";
-            }
-        });
-        Btn("↑",376,340,54,()=>MoveSong(-1));Btn("↓",436,340,54,()=>MoveSong(1));
-        Btn("Remove",496,340,110,()=>{
-            int i=list.SelectedIndex;if(i<0)return;
+        void Append(int i){
+            if(i<0 || i>=tracks.Items.Count)return;
+            queue.Add(((Entry)tracks.Items[i]).Id);Save(queue.Count-1);list.Focus();
+        }
+        search.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter){Append(0);e.SuppressKeyPress=true;}};
+        tracks.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Append(tracks.IndexFromPoint(e.Location));};
+        list.MouseClick+=(s,e)=>{
+            int i=list.IndexFromPoint(e.Location);
+            if(e.Button!=MouseButtons.Left || i<0 || i>=queue.Count)return;
+            list.SelectedIndex=i;
+            int distance=list.ClientSize.Width-e.X;
+            if(distance>114){Play(i);return;}
+            if(distance>38){MoveSong(distance>76?-1:1);return;}
+            bool resume=i==current && output?.PlaybackState==PlaybackState.Playing;
             if(i==current)Stop();else if(i<current)current--;
-            queue.RemoveAt(i);Save(Math.Min(i,queue.Count-1));
-        });
-        Btn("Play here",612,340,100,()=>Play(list.SelectedIndex));
+            queue.RemoveAt(i);Save(Math.Min(i,queue.Count-1));if(resume && i<queue.Count)Play(i);
+        };
         string loopFile=Path.Combine(folder,"loop.enabled");
         looping=File.Exists(loopFile);
         Button loopButton=null;
         void UpdateLoop(){
+            order.Text=looping?"Repeats in order":"Plays in order";
             loopButton.Text=looping?"↻ Loop on":"↻ Loop off";
             loopButton.BackColor=looping?Color.FromArgb(36,94,176):Color.FromArgb(28,38,55);
         }
-        loopButton=Btn("",596,385,116,()=>{
+        loopButton=Btn("",706,66,106,()=>{
             looping=!looping;
             UpdateLoop();
             try{
@@ -212,27 +264,37 @@ class Music:Form {
         });
         UpdateLoop();
         var rail=new Panel{BackColor=Color.FromArgb(41,56,77)};
-        rail.SetBounds(18,418,568,5);rail.Controls.Add(fill);Controls.Add(rail);
-        elapsed.SetBounds(472,389,114,25);Controls.Add(elapsed);
+        rail.SetBounds(18,469,794,5);rail.Controls.Add(fill);Controls.Add(rail);
+        elapsed.SetBounds(690,431,122,30);Controls.Add(elapsed);
         clock.Tick+=(s,e)=>UpdateProgress();
-        now.AutoEllipsis=true;now.SetBounds(18,389,450,25);now.Text="Double-click a song to add it. Close this window to keep listening.";
+        now.AutoEllipsis=true;now.SetBounds(18,431,662,30);now.Text="Turn down Minecraft’s Music slider to avoid overlapping songs.";
         Controls.Add(now);
-        Btn("Previous",18,430,94,()=>Skip(-1));
-        toggle=Btn("Play",120,430,92,()=>{
+        Btn("◀",18,492,36,()=>Skip(-1));
+        toggle=Btn("Play",60,492,78,()=>{
             if(output==null)Play(0);
             else if(output.PlaybackState==PlaybackState.Playing){output.Pause();toggle.Text="Play";}
             else{output.Play();toggle.Text="Pause";}
         });
-        Btn("Next",220,430,84,()=>Skip(1));Btn("Stop",312,430,80,Stop);
-        var level=new Label{Text=volume.Value+"%",Left=530,Top=437,Width=60,ForeColor=Color.LightSkyBlue};
+        Btn("▶",144,492,36,()=>Skip(1));Btn("Stop",186,492,62,Stop);
+        string volumeFile=Path.Combine(folder,"volume.txt");
+        try{if(File.Exists(volumeFile) && int.TryParse(File.ReadAllText(volumeFile),out var saved))
+            volume.Value=Math.Max(0,Math.Min(100,saved));}catch(IOException){}catch(UnauthorizedAccessException){}
+        var level=new Label{Text=volume.Value+"%",Left=576,Top=500,Width=60,ForeColor=Color.LightSkyBlue};
         Controls.Add(level);
-        volume.SetBounds(402,430,125,40);
+        volume.SetBounds(632,492,180,40);
         volume.ValueChanged+=(s,e)=>{
             level.Text=volume.Value+"%";
+            try{Directory.CreateDirectory(folder);File.WriteAllText(volumeFile,volume.Value.ToString());}
+            catch(IOException){}catch(UnauthorizedAccessException){}
             if(output!=null)output.Volume=volume.Value/100f;
         };
         Controls.Add(volume);
-        Btn("Back",596,430,116,Hide);
+        Btn("Choose folder",260,492,142,()=>{
+            using(var picker=new FolderBrowserDialog{ShowNewFolderButton=false}){
+                if(picker.ShowDialog()!=DialogResult.OK)return;
+                Stop();if(!Scan(picker.SelectedPath))now.Text="No playable OGG tracks found.";
+            }
+        });
     }
     protected override void Dispose(bool disposing){if(disposing){if(output!=null)Stop();clock.Dispose();}base.Dispose(disposing);}
 }

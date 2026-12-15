@@ -111,9 +111,21 @@ Item {
             }
             Rectangle {
                 width: parent.width; height: 28; color: "#13151a"
-                Caption { x: 16; text: "MENU"; font.pixelSize: 10; font.letterSpacing: 1; color: "#88909d" }
+                Caption {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "HUD color   •   "+["Blue","Ice","Violet"][root.settings.hudTheme]
+                    color: ["#65afff","#2bb5cb","#9d72f1"][root.settings.hudTheme]
+                }
+                MouseArea {
+                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                    onClicked: root.settings.hudTheme=(root.settings.hudTheme+1)%3
+                }
             }
-            Entry { title: "Edit layout"; symbol: 4; onClicked: root.edit(-1) }
+            Row {
+                width: parent.width
+                Entry { width: 124; title: "Edit layout"; onClicked: root.edit(-1) }
+                Entry { width: 98; title: "Reset all"; onClicked: root.settings.positions="{}" }
+            }
             Entry { title: "Back"; symbol: 5; onClicked: root.back() }
         }
     }

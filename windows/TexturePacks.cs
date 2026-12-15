@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.IO.Compression;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -11,79 +12,116 @@ sealed class TexturePacks:Panel {
     const string eclipse="Celestial PvP - Eclipse 16x v1.2.1.mcpack";
     const string solar="Solar 16x v1.2.mcpack";
     readonly string directory;
-    readonly ListBox list=new ListBox();
-    readonly Label hint=new Label();
+    readonly Panel list=new Panel{AutoScroll=true};
+    readonly Label hint;
     readonly Action<string> open;
-    const string instructions="In Minecraft, open Settings → Global Resources → My Packs to activate your pack.";
+    readonly HashSet<string> managed=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    const string instructions="Activate imported packs in Minecraft → Settings → Global Resources.";
     public TexturePacks(string folder,Action<string> launch){
-        directory=Path.Combine(folder,"Texture Packs");
-        open=launch;
-        SetBounds(26,207,408,283);
-        ForeColor=Color.White;
-        list.SetBounds(0,50,408,70);
-        list.BackColor=Color.FromArgb(22,30,42);list.ForeColor=Color.White;
-        list.IntegralHeight=false;list.BorderStyle=BorderStyle.None;
-        Controls.Add(list);
-        var heading=new Label{Text="DESCRIPTION",ForeColor=Color.LightSkyBlue,Font=new Font("Segoe UI",8,FontStyle.Bold)};
-        heading.SetBounds(0,126,408,18);Controls.Add(heading);
-        var description=new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
-            ForeColor=Color.White,BackColor=list.BackColor,BorderStyle=BorderStyle.None,
-            Font=new Font("Segoe UI",10),TabStop=false};
-        description.SetBounds(0,145,408,60);Controls.Add(description);
-        list.SelectedIndexChanged+=(s,e)=>{
-            if(list.SelectedItem==null){description.Clear();return;}
-            try{description.Text=ReadPack(Path.Combine(directory,list.SelectedItem.ToString()));}
-            catch(Exception){description.Text="Could not read this pack’s description.";}
-        };
-        hint.SetBounds(0,211,408,70);hint.ForeColor=Color.LightSteelBlue;
-        hint.Text=instructions;Controls.Add(hint);
-        void Button(string label,int x,int width,Action click){
-            var b=new Button{Text=label,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(28,38,55)};
-            b.FlatAppearance.MouseOverBackColor=Color.FromArgb(36,94,176);
-            b.FlatAppearance.BorderColor=Color.FromArgb(50,72,100);
-            b.SetBounds(x,0,width,38);
-            b.Click+=(s,e)=>{
-                try{Directory.CreateDirectory(directory);click();}
-                catch(Exception){hint.Text="Could not open the pack. Choose a Bedrock resource pack with a manifest.json at the top level.";}
-            };
-            Controls.Add(b);
+        directory=Path.Combine(folder,"Texture Packs");open=launch;
+        list.SetBounds(0,43,420,146);Controls.Add(list);
+        hint=Ui.Text(this,"",0,190,420,36,12);hint.ForeColor=Color.LightSteelBlue;
+        Ui.Button(this,"+ Import pack",0,0,162,34,()=>Try(Import));
+        Ui.Button(this,"Open folder",169,0,136,34,()=>Try(()=>open(directory)));
+        Ui.Button(this,"Refresh",312,0,108,34,()=>Try(Reload));
+        VisibleChanged+=(s,e)=>{if(Visible)Try(Reload);};
+    }
+    void Try(Action action){
+        try{Directory.CreateDirectory(directory);action();}
+        catch(UnauthorizedAccessException){hint.Text="Could not access Minecraft's pack folder.";}
+        catch(Exception){hint.Text="Couldn't read this pack or the game settings. Check the pack and refresh.";}
+    }
+    void Toggle(string file,string id){
+        var packs=BedrockPacks.Locate();
+        if(packs==null){hint.Text=instructions;open(file);return;}
+        if(BedrockPacks.Running()){hint.Text="Close Minecraft before changing your active pack.";return;}
+        if(packs.Active(id))packs.Disable(id);else packs.Enable(file,managed);
+        int offset=-list.AutoScrollPosition.Y;
+        Reload();list.AutoScrollPosition=new Point(0,offset);
+    }
+    int y;
+    void Card(string file,BedrockPacks packs){
+        string id=BedrockPacks.Id(file);
+        if(id==Capes.Id || id==BedrockPacks.BadgeId || !managed.Add(id))return;
+        string description=ReadPack(file);
+        using(var f=File.OpenRead(file))
+        using(var z=new ZipArchive(f,ZipArchiveMode.Read))
+        using(var reader=new StreamReader(z.GetEntry("manifest.json").Open())){
+            var header=(Map)new JavaScriptSerializer().Deserialize<Map>(reader.ReadToEnd())["header"];
+            string name=System.Text.RegularExpressions.Regex.Replace(header["name"] as string??"","§.","");
+            if(name=="" || name=="pack.name" || name=="pack_name")name=Path.GetFileNameWithoutExtension(file);
+            bool enabled=packs!=null && packs.Active(id);
+            string version=string.Join(".",((System.Collections.IEnumerable)header["version"]).Cast<object>());
+            var card=Ui.Panel(list,0,y,397,104);card.BackColor=Color.FromArgb(29,37,50);
+            var icon=z.GetEntry("pack_icon.png");
+            if(icon!=null && icon.Length<4194304){
+                try{
+                    using(var input=icon.Open())
+                    using(var img=Image.FromStream(input)){
+                        var thumb=new Bitmap(img,38,38);
+                        var picture=new PictureBox{Image=thumb};picture.SetBounds(8,8,38,38);
+                        picture.Disposed+=(s,e)=>thumb.Dispose();card.Controls.Add(picture);
+                    }
+                }catch(ArgumentException){Ui.Logo(card,8,8,38);}
+            }else Ui.Logo(card,8,8,38);
+            Ui.Text(card,name,54,6,147,22).UseMnemonic=false;
+            Ui.Text(card,"v"+version+(enabled?"   •   Active":""),54,26,146,21,12).ForeColor=Ui.Muted;
+            Ui.Button(card,"Preview",204,10,82,34,()=>Try(()=>Preview(file,name)));
+            Ui.Button(card,packs==null?"Open in game":enabled?"Disable":"Enable",291,10,100,34,
+                ()=>Try(()=>Toggle(file,id)),!enabled);
+            var info=Ui.Text(card,description,12,52,373,42,12);
+            info.UseMnemonic=false;info.ForeColor=Color.LightSteelBlue;info.TextAlign=ContentAlignment.TopLeft;
+            int h=Math.Min(180,TextRenderer.MeasureText(description,info.Font,new Size(365,500),TextFormatFlags.WordBreak).Height+6);
+            info.Height=h;card.Height=62+h;y+=card.Height+6;
         }
-        Button("+ Import pack",0,90,Import);
-        Button("Open folder",96,96,()=>open(directory));
-        Button("Preview",198,84,Preview);
-        Button("Open in game",288,120,()=>{
-            if(list.SelectedItem==null){hint.Text="Select a pack from the list first.";return;}
-            Send(Path.Combine(directory,list.SelectedItem.ToString()));
-        });
-        VisibleChanged+=(s,e)=>{if(Visible)Reload();};
     }
     void Reload(){
-        list.Items.Clear();
+        list.SuspendLayout();
         try{
-            Directory.CreateDirectory(directory);
+            list.AutoScrollPosition=Point.Empty;
+            Ui.Clear(list);y=0;managed.Clear();
+            var packs=BedrockPacks.Locate();
+            hint.Text=packs==null?instructions:"One pack at a time. Changes apply on next launch.";
             foreach(var name in new[]{eclipse,solar}){
                 var bundled=Path.Combine(directory,name);
-                if(File.Exists(bundled))continue;
-                string resource=name==solar?"Solar.mcpack":"Eclipse.mcpack";
-                using(var input=typeof(TexturePacks).Assembly.GetManifestResourceStream(resource))
-                using(var output=File.Open(bundled,FileMode.CreateNew,FileAccess.Write))input.CopyTo(output);
+                if(!File.Exists(bundled)){
+                    string resource=name==solar?"Solar.mcpack":"Eclipse.mcpack";
+                    using(var input=typeof(TexturePacks).Assembly.GetManifestResourceStream(resource))
+                    using(var output=File.Open(bundled,FileMode.CreateNew,FileAccess.Write))input.CopyTo(output);
+                }
+                Try(()=>Card(bundled,packs));
             }
-            if(Directory.Exists(directory))
-                foreach(var file in Directory.GetFiles(directory,"*.mcpack"))
-                    if(Path.GetFileName(file)!="Solar 16x v1.1.mcpack" && Path.GetFileName(file)!="Solar 16x v1.0.mcpack" && Path.GetFileName(file)!="Celestial PvP - Eclipse.mcpack" && Path.GetFileName(file)!="Celestial PvP - Eclipse 16x v1.1.mcpack" && Path.GetFileName(file)!="Celestial PvP - Eclipse 16x v1.2.mcpack")list.Items.Add(Path.GetFileName(file));
-            list.Items.Remove(eclipse);list.Items.Remove(solar);
-            list.Items.Insert(0,eclipse);list.Items.Insert(1,solar);
-            list.SelectedItem=eclipse;
-            hint.Text=list.Items.Count==0?"Import a .mcpack or .zip file to open it in Minecraft.":instructions;
-        }catch(IOException){hint.Text="Could not read the packs folder.";}
-        catch(UnauthorizedAccessException){hint.Text="Could not access the packs folder.";}
+            foreach(var file in Directory.GetFiles(directory,"*.mcpack").OrderBy(x=>x))
+                if(Path.GetFileName(file)!=eclipse && Path.GetFileName(file)!=solar)Try(()=>Card(file,packs));
+            Community("BEST PVP PACK","45ced836-d935-4114-8862-d6f32a7a304d",
+                "9051/732/BEST%20PVP%20PACK%20v1.4.0.mcpack","1c41c309a3efd34958767b08e47b5388f98cf4ce580fecbc084972121119c009");
+            Community("MobileKnight249 Pack","9e4e4a81-d8b9-41e5-95a0-709f38337875",
+                "7506/417/MobileKnight249_Pack.mcpack","7eef7b748245969a6ef7f7989077302b94ffc02787074a03d2032b6d7145c753");
+        }finally{list.ResumeLayout();}
     }
-    void Preview(){
-        if(list.SelectedItem==null)return;
-        string file=Path.Combine(directory,list.SelectedItem.ToString());
+    void Community(string name,string id,string url,string hash){
+        if(managed.Contains(id))return;
+        var row=Ui.Panel(list,0,y,397,60);y+=66;
+        Ui.Text(row,name,12,5,242,24);
+        Ui.Text(row,"Community pack  •  CurseForge",12,29,265,22,12).ForeColor=Ui.Muted;
+        Ui.Button(row,"Download",277,12,110,34,async ()=>{
+            list.Enabled=false;
+            try{
+                hint.Text="Downloading "+name+"…";
+                var data=await System.Threading.Tasks.Task.Run(()=>Updates.Download("https://edge.forgecdn.net/files",url,32*1024*1024));
+                if(IsDisposed)return;
+                if(!Updates.Matches(data,hash))throw new InvalidDataException();
+                using(var f=File.Open(Path.Combine(directory,name+".mcpack"),FileMode.CreateNew,FileAccess.Write))
+                    f.Write(data,0,data.Length);
+                Reload();hint.Text=name+" is ready to preview.";
+            }catch(Exception){hint.Text="Download failed. You can still import a local .mcpack.";}
+            finally{if(!IsDisposed)list.Enabled=true;}
+        });
+    }
+    void Preview(string file,string name){
         using(var stream=File.OpenRead(file))
         using(var zip=new ZipArchive(stream,ZipArchiveMode.Read))
-        using(var dialog=new Form{Text="Preview • "+list.SelectedItem,StartPosition=FormStartPosition.CenterParent,
+        using(var dialog=new Form{Text="Preview • "+name,StartPosition=FormStartPosition.CenterParent,
             ClientSize=new Size(468,360),BackColor=Color.FromArgb(18,23,31),MaximizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog}){
             var grid=new FlowLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(6)};
             dialog.Controls.Add(grid);
@@ -94,6 +132,8 @@ sealed class TexturePacks:Panel {
                 var item=zip.GetEntry("textures/"+key+".png");
                 if(item!=null)samples.Add(item);
             }
+            var sky=zip.Entries.FirstOrDefault(e=>e.FullName.StartsWith("subpacks/") && e.FullName.EndsWith("/overworld_cubemap/cubemap_0.png"));
+            if(sky!=null)samples.Insert(0,sky);
             foreach(var item in zip.Entries){
                 if(samples.Count>=12)break;
                 if(item.FullName.StartsWith("textures/") && item.Name.EndsWith(".png",StringComparison.OrdinalIgnoreCase)
@@ -113,8 +153,8 @@ sealed class TexturePacks:Panel {
                             int x=index%4*114,y=index/4*116;
                             int side=Math.Min(image.Width,image.Height);
                             g.DrawImage(image,new Rectangle(x+19,y+8,76,76),0,0,side,side,GraphicsUnit.Pixel);
-                            var name=Path.GetFileNameWithoutExtension(sample.Name).Replace('_',' ');
-                            TextRenderer.DrawText(g,name=="cubemap 0"?"Sky":name,Font,new Rectangle(x,y+89,114,22),
+                            var label=Path.GetFileNameWithoutExtension(sample.Name).Replace('_',' ');
+                            TextRenderer.DrawText(g,label=="cubemap 0"?"Sky":label,Font,new Rectangle(x,y+89,114,22),
                                 Color.LightSteelBlue,TextFormatFlags.HorizontalCenter|TextFormatFlags.EndEllipsis);
                             index++;
                         }
@@ -154,24 +194,23 @@ sealed class TexturePacks:Panel {
                     }
                 }
                 text=System.Text.RegularExpressions.Regex.Replace(text,"§[a-zA-Z0-9]","").Replace("\n"," ").Trim();
+                if((string)header["uuid"]=="9e4e4a81-d8b9-41e5-95a0-709f38337875")return "Bedwars [16x] by RixyUpTheSky on CurseForge. Short swords, custom particles and three sky options.";
                 return text=="" || text=="pack.description" || text=="pack_description"?"No description provided.":text;
             }
         }
-    }
-    void Send(string path){
-        if(!Path.GetExtension(path).Equals(".mcpack",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();
-        ReadPack(path);hint.Text=instructions;open(path);
     }
     void Import(){
         using(var dialog=new OpenFileDialog{Filter="Bedrock resource packs|*.mcpack;*.zip"}){
             if(dialog.ShowDialog()!=DialogResult.OK)return;
             ReadPack(dialog.FileName);
+            var incoming=BedrockPacks.Id(dialog.FileName);
+            if(managed.Contains(incoming)){hint.Text="That pack is already installed.";return;}
             string dest=Path.Combine(directory,Path.GetFileNameWithoutExtension(dialog.FileName)+".mcpack");
             if(!string.Equals(dialog.FileName,dest,StringComparison.OrdinalIgnoreCase)){
                 if(File.Exists(dest)){hint.Text="This filename already exists. Select it and click Open in game.";return;}
                 File.Copy(dialog.FileName,dest);
             }
-            Reload();list.SelectedItem=Path.GetFileName(dest);hint.Text="Preview the pack or choose Open in game.";
+            Reload();hint.Text="Select Preview to see the textures before enabling.";
         }
     }
 }

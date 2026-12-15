@@ -1,6 +1,8 @@
 <RCC>
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
+        <file>linux_updates.py</file>
+        <file alias="version">../windows/version</file>
         <file>Hud.qml</file>
         <file alias="Celestial-Solar.mcpack">../assets/Celestial-Solar.mcpack</file>
         <file alias="Celestial-Eclipse.mcpack">../assets/Celestial-Eclipse.mcpack</file>

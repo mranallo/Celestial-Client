@@ -33,7 +33,7 @@ static class Updates {
             return Process.Start(new ProcessStartInfo(file){UseShellExecute=false})!=null;
         }catch(Exception){return false;}
     }
-    static byte[] Download(string feed,string name,int limit){
+    internal static byte[] Download(string feed,string name,int limit){
         var req=(HttpWebRequest)WebRequest.Create(feed+"/"+name);
         req.Timeout=15000;req.ReadWriteTimeout=15000;req.UserAgent="Celestial/"+Release.Number;
         using(var response=req.GetResponse())

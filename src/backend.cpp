@@ -1,4 +1,5 @@
 #include <QUrl>
+#include <QDesktopServices>
 #include <QDirIterator>
 #include <QGuiApplication>
 #include <X11/keysym.h>
@@ -276,6 +277,27 @@ void Backend::sample() {
 }
 
 
+void Backend::showCombos(){
+    QDir directory(QCoreApplication::applicationDirPath());
+    if(!directory.exists("Celestial.mcpack"))directory.cd("../share/celestial");
+    if(directory.exists("Celestial.mcpack") && QDesktopServices::openUrl(QUrl::fromLocalFile(directory.absolutePath())))
+        status="Enable Celestial.mcpack in your world’s Behavior Packs.";
+    else status="Couldn't locate the combo pack.";
+    emit changed();
+}
+
+QVariantMap Backend::folderTracks(const QUrl &folder) const {
+    QVariantMap tracks;
+    if (!folder.isLocalFile()) return tracks;
+    QDir root(folder.toLocalFile());
+    QDirIterator files(root.path(), {"*.ogg"}, QDir::Files, QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        const auto path = files.next();
+        tracks.insert(root.relativeFilePath(path), QUrl::fromLocalFile(path));
+    }
+    return tracks;
+}
+
 QVariantMap Backend::musicLibrary() const {
     const auto data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     const auto game = gameDirectory(QDir(data + "/mcpelauncher/versions"));
@@ -283,11 +305,7 @@ QVariantMap Backend::musicLibrary() const {
     if (game.isEmpty()) return tracks;
     for (const auto &pack : {"vanilla", "vanilla_music"}) {
         QDir root(game+"/assets/assets/resource_packs/"+pack+"/sounds/music");
-        QDirIterator files(root.path(), {"*.ogg"}, QDir::Files, QDirIterator::Subdirectories);
-        while (files.hasNext()) {
-            const auto path = files.next();
-            tracks.insert(root.relativeFilePath(path), QUrl::fromLocalFile(path));
-        }
+        tracks.insert(folderTracks(QUrl::fromLocalFile(root.absolutePath())));
     }
     return tracks;
 }
