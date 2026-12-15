@@ -60,6 +60,8 @@ int main(int argc, char *argv[]) {
         if (!error.isEmpty()) qWarning() << error;
         const auto solarError=backend.installSolar();
         if (!solarError.isEmpty()) qWarning() << solarError;
+        const auto buttonError=backend.installButton();
+        if (!buttonError.isEmpty()) qWarning() << buttonError;
     }
 
     QQmlApplicationEngine engine;

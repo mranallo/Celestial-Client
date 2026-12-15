@@ -6,7 +6,7 @@ Send only Celestial.exe. It is a portable Windows Forms app targeting .NET Frame
 2. Click Launch game. Keep Celestial open while you play.
 3. Press **K** in a world to open the Celestial Menu. Pick **Modules**, **Layout**, **Cosmetics** or the music note. Press **Esc** to return to the menu or **K** to resume. The search field accepts normal typing.
 4. Use the three dots beside a module to edit its position and size. Scroll or use the minus and plus buttons to resize from 50% to 250%. The toolbar can move between the top and bottom edges.
-5. In **Texture Packs**, preview the included packs, import your own or download a community pack. With Minecraft closed, enable a single texture pack. When the launcher cannot identify one Bedrock profile, import using **Open in game** and manage Global Resources in Minecraft.
+5. In **Texture Packs**, preview Eclipse, Solar and Button or import your own pack. With Minecraft closed, enable a single texture pack. When the launcher cannot identify one Bedrock profile, import using **Open in game** and manage Global Resources in Minecraft.
 6. The **Combos** button opens the optional behavior pack. The world owner must activate it.
 7. When the Bedrock profile is available the launcher installs the fixed badge pack at launch. Only the Linux edition has a gamertag editor. Bedrock updates may change the supported UI bindings.
 
@@ -18,11 +18,15 @@ Run `windows/test.sh` from the project checkout with the Linux project's Qt deve
 
 Before wider distribution, test the Windows executable against an installed retail game, including input in chat, window switching, layout persistence, multiple display scales and resource pack activation. The Windows implementation differs from Linux as described below.
 
+## Button
+
+Choose **Texture Packs → Celestial PvP · Button → Preview** to see the 16× claw blades, cat armor, matching Button totem and aurora sky. Enable the pack before launching Minecraft. The photo cape is a separate choice in **Cosmetics** and works with other texture packs too.
+
 ## Frame rate and cosmetics
 
 FPS uses the bundled Intel PresentMon 2.6.1 x64 console program. Its license is embedded and extracted beside the helper. The FPS tile samples Minecraft's presentation intervals over roughly half a second. Windows tracing permissions may prevent capture. The launcher doesn't request elevation. Toggle FPS off to stop the helper.
 
-Choose Celestial Logo, Launcher Banner or Happy Cat under **Cosmetics**. Windows saves the selection for the next launch through Celestial. Close Minecraft first. Linux can switch the texture live through its launcher extension. Windows generates a local resource pack with a render controller for third-person capes and samples the Happy Cat animation at 10 fps. Unequip any official cape and elytra. If prompted, select the game folder containing the player definition. Older manually imported Celestial Capes packs may need removal through Minecraft's Storage settings.
+Choose Celestial Logo, Launcher Banner, Solar, Button, Happy Cat or [Pop Cat](https://tenor.com/view/popcat-cat-gif-22048751) under **Cosmetics**. Windows saves the selection for the next launch through Celestial. Close Minecraft first. Linux can switch the texture live through its launcher extension. Windows generates a local resource pack with a render controller for third-person capes and plays both animated cat capes at 10 fps. Unequip any official cape and elytra. If prompted, select the game folder containing the player definition. Older manually imported Celestial Capes packs may need removal through Minecraft's Storage settings.
 
 ## Publishing signed releases
 

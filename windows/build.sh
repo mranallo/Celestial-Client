@@ -28,11 +28,11 @@ for file in assets/covers/*.jpg; do art+=("-resource:$file,${file##*/}"); done
 magick -background none -density 384 share/celestial.svg -resize 192x192 "$out/watermark.png"
 refs="$out/build/.NETFramework/v4.8"
 dotnet --roll-forward Major "$out/tasks/netcore/bincore/csc.dll" -nologo -nostdlib -target:winexe -platform:anycpu -optimize+ -deterministic -win32icon:"$out/app.ico" \
-  -resource:assets/Celestial-Eclipse.mcpack,Eclipse.mcpack -resource:assets/Celestial-Solar.mcpack,Solar.mcpack -resource:"$out/watermark.png",watermark "${art[@]}" -r:"$refs"/{mscorlib,System,System.Core,System.Drawing,System.Windows.Forms,System.Web.Extensions,System.IO.Compression}.dll \
+  -resource:assets/Celestial-Eclipse.mcpack,Eclipse.mcpack -resource:assets/Celestial-Solar.mcpack,Solar.mcpack -resource:assets/Celestial-Button.mcpack,Button.mcpack -resource:"$out/watermark.png",watermark "${art[@]}" -r:"$refs"/{mscorlib,System,System.Core,System.Drawing,System.Windows.Forms,System.Web.Extensions,System.IO.Compression}.dll \
   -r:"$out/lib/net35/NAudio.dll" -r:"$out/lib/net35/NVorbis.dll" \
   -resource:"$out/lib/net35/NAudio.dll",NAudio -resource:"$out/lib/net35/NVorbis.dll",NVorbis \
   -resource:windows/NAudio-license.txt,NAudio-license -resource:windows/NVorbis-license.txt,NVorbis-license \
-  -resource:"$out/banner.png",banner -resource:assets/happy-cat.gif,happy-cat.gif -resource:"$out/1.png",cape1 -resource:"$out/2.png",cape2 -resource:"$out/combos.mcpack",combos \
+  -resource:"$out/banner.png",banner -resource:assets/happy-cat.gif,happy-cat.gif -resource:assets/pop-cat.gif,pop-cat.gif -resource:"$out/1.png",cape1 -resource:"$out/2.png",cape2 -resource:"$out/4.png",cape4 -resource:"$out/6.png",cape6 -resource:"$out/combos.mcpack",combos \
   -resource:"$out/PresentMon.exe",pm -resource:"$out/PresentMon.txt",pm-license \
   -resource:"$out/badges.mcpack",badges -out:"$out/Celestial.exe" windows/*.cs "$out/Release.cs"
 python3 windows/release.py sign

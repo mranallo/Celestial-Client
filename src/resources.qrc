@@ -4,12 +4,15 @@
         <file>linux_updates.py</file>
         <file alias="version">../windows/version</file>
         <file>Hud.qml</file>
+        <file alias="button.png">../assets/button.png</file>
+        <file alias="Celestial-Button.mcpack">../assets/Celestial-Button.mcpack</file>
         <file alias="Celestial-Solar.mcpack">../assets/Celestial-Solar.mcpack</file>
         <file alias="Celestial-Eclipse.mcpack">../assets/Celestial-Eclipse.mcpack</file>
         <file>GameMenu.qml</file>
         <file>Music.qml</file>
         <file>Modules.qml</file>
         <file>Cosmetics.qml</file>
+        <file alias="pop-cat.gif">../assets/pop-cat.gif</file>
         <file alias="happy-cat.gif">../assets/happy-cat.gif</file>
         <file alias="celestial.svg">../share/celestial.svg</file>
         <file alias="tracks.tsv">../assets/tracks.tsv</file>

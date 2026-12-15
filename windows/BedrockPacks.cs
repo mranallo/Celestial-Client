@@ -121,24 +121,47 @@ sealed class BedrockPacks {
                     throw new IOException("Remove the older imported Celestial Capes pack first.");
                 }
             }
-            var parent=Path.GetDirectoryName(packs);
-            var staging=Path.Combine(parent,".celestial-"+Guid.NewGuid().ToString("N"));
-            var old=staging+".old";
-            try{
-                Directory.CreateDirectory(staging);
-                Extract(zip,staging);
-                if(Directory.Exists(dest)){
-                    if((File.GetAttributes(dest)&FileAttributes.ReparsePoint)!=0 ||
-                       (string)Header(File.ReadAllText(Path.Combine(dest,"manifest.json")))["pack_id"]!=id)
-                        throw new InvalidDataException();
-                    Directory.Move(dest,old);
-                }
-                try{
-                    Directory.Move(staging,dest);
-                    try{Store(entries);}catch{Directory.Move(dest,staging);throw;}
-                }catch{if(Directory.Exists(old))Directory.Move(old,dest);throw;}
-                if(Directory.Exists(old))Directory.Delete(old,true);
-            }finally{if(Directory.Exists(staging))Directory.Delete(staging,true);}
+            Install(zip,id,dest,entries,false);
         }
+    }
+
+    // Refresh an already enabled, launcher-managed pack without changing its priority.
+    public void UpgradeActiveBundle(string resource){
+        using(var stream=typeof(BedrockPacks).Assembly.GetManifestResourceStream(resource))
+        using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)){
+            var next=Metadata(zip);
+            string id=(string)next["pack_id"];
+            var dest=Path.Combine(packs,"Celestial-"+id);
+            var manifest=Path.Combine(dest,"manifest.json");
+            if(!File.Exists(manifest))return;
+            var entries=Entries();
+            var current=entries.Find(p=>string.Equals((string)p["pack_id"],id,StringComparison.OrdinalIgnoreCase));
+            if(current==null)return;
+            var installed=Header(File.ReadAllText(manifest));
+            Version Number(Map m)=>new Version(string.Join(".",((System.Collections.IEnumerable)m["version"]).Cast<object>()));
+            if((string)installed["pack_id"]!=id || Number(installed)>=Number(next))return;
+            current["version"]=next["version"];
+            Install(zip,id,dest,entries,true);
+        }
+    }
+    void Install(ZipArchive zip,string id,string dest,List<Map> entries,bool keepBackup){
+        var parent=Path.GetDirectoryName(packs);
+        var staging=Path.Combine(parent,".celestial-"+Guid.NewGuid().ToString("N"));
+        var old=staging+".old";
+        try{
+            Directory.CreateDirectory(staging);
+            Extract(zip,staging);
+            if(Directory.Exists(dest)){
+                if((File.GetAttributes(dest)&FileAttributes.ReparsePoint)!=0 ||
+                   (string)Header(File.ReadAllText(Path.Combine(dest,"manifest.json")))["pack_id"]!=id)
+                    throw new InvalidDataException();
+                Directory.Move(dest,old);
+            }
+            try{
+                Directory.Move(staging,dest);
+                try{Store(entries);}catch{Directory.Move(dest,staging);throw;}
+            }catch{if(Directory.Exists(old))Directory.Move(old,dest);throw;}
+            if(!keepBackup && Directory.Exists(old))Directory.Delete(old,true);
+        }finally{if(Directory.Exists(staging))Directory.Delete(staging,true);}
     }
 }

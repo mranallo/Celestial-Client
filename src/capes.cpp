@@ -16,7 +16,82 @@ namespace {
 const QString packId = "67a6557b-0563-4b3a-a418-b12c793bad41";
 const QString controllerId = "controller.render.celestial.cape";
 
-const QString happyCat = ":/happy-cat.gif";
+QString animationPath(int design) {
+    if (design==3) return ":/happy-cat.gif";
+    if (design==5) return ":/pop-cat.gif";
+    return {};
+}
+
+QImage catFace(const QImage &frame) {
+    if (frame.isNull()) return {};
+    const auto scaled=frame.scaled(160,256,Qt::KeepAspectRatioByExpanding,Qt::SmoothTransformation);
+    return scaled.copy((scaled.width()-160)/2,(scaled.height()-256)/2,160,256);
+}
+
+// Draw at half resolution to keep the sun, cliffs and reflection on a crisp pixel grid.
+QImage solarFace() {
+    QImage sky(80,128,QImage::Format_RGB32);
+    QPainter p(&sky);
+    QLinearGradient dusk(0,0,0,91);
+    dusk.setColorAt(0,QColor("#130f29")); dusk.setColorAt(.35,QColor("#492045"));
+    dusk.setColorAt(.7,QColor("#de4831")); dusk.setColorAt(1,QColor("#ffae36"));
+    p.fillRect(sky.rect(),dusk);
+    QRadialGradient corona(40,53,47);
+    corona.setColorAt(0,QColor("#fffb94")); corona.setColorAt(.46,QColor("#ff8b12"));
+    corona.setColorAt(.71,QColor(254,76,8,106)); corona.setColorAt(1,Qt::transparent);
+    p.fillRect(sky.rect(),corona);
+    auto band=[&](int x,int y,int width,const char *color){p.fillRect(x,y,width,1,QColor(color));};
+    for (auto point : {QPoint(6,25),{19,13},{30,6},{52,17},{68,9},{74,30},{25,23},{57,5},{14,36},{64,38}}) {
+        band(point.x(),point.y(),1,"#ffd09a");
+    }
+    auto sparkle=[&](int x,int y){
+        band(x-1,y,3,"#ffda77");p.fillRect(x,y-2,1,5,QColor("#ffda77"));band(x,y,1,"#fffbd7");
+    };
+    sparkle(12,9);sparkle(61,24);sparkle(73,45);
+    p.setPen(Qt::NoPen);
+    for(int n=0;n<16;n++){
+        p.save();p.translate(40,53);p.rotate(n*22.5);
+        const int length=n%4==0?34:n%2==0?30:26;
+        p.setBrush(QColor("#ffcd48"));
+        p.drawPolygon(QPolygon{{-2,-22},{0,-length},{2,-22}});
+        p.restore();
+    }
+    const QPoint sun(40,53);
+    p.setBrush(QColor("#ffe05b"));p.drawEllipse(sun,21,21);
+    p.setBrush(QColor("#fd7319"));p.drawEllipse(sun,20,20);
+    QLinearGradient light(0,35,0,71);
+    light.setColorAt(0,QColor("#ffffde"));light.setColorAt(.60,QColor("#fff68b"));
+    light.setColorAt(1,QColor("#ffce3c"));p.setBrush(light);p.drawEllipse(sun,18,18);
+    for(int side : {0,1}){
+        p.save();
+        if(side){p.translate(80,-9);p.scale(-1,1);}
+        band(0,67,22,"#ff9745");band(5,66,10,"#ff9745");band(9,70,19,"#ffb057");
+        band(0,71,18,"#b84538");band(20,74,12,"#ffae49");p.restore();
+    }
+    // Reflected sunlight widens across the lake toward the viewer.
+    QLinearGradient water(0,88,0,128);water.setColorAt(0,QColor("#f5692e"));water.setColorAt(1,QColor("#381633"));
+    p.fillRect(0,88,80,40,water);
+    for(int y=88;y<123;y++){
+        int radius=4+(y-88)/3, x=40+(y*11%7)-3;
+        if(y%3!=0)band(x-radius,y,radius*2,"#ff8121");
+        if(y%4!=1)band(x-radius/2,y,1+radius,"#ffbf35");
+        if(y%3==1)band(x-2,y,5,"#fff298");
+    }
+    for(int layer=0;layer<3;layer++){
+        const QColor shade[] = {QColor("#a93130"),QColor("#551b36"),QColor("#190f28")};
+        const QColor rim[] = {QColor("#ff9041"),QColor("#e64c25"),QColor("#a82b30")};
+        for(int x=0;x<80;x++){
+            int edge=std::min(x,79-x);
+            int y=65+layer*6+int(edge*(.64+layer*.29)+5*std::sin(x*.21+layer*2)+1.7*std::cos(x*.55+layer));
+            int bottom=88+layer*5+int(std::cos(x*.28));
+            if(layer==2)bottom=128;
+            if(y>=bottom)continue;
+            p.fillRect(x,y,1,bottom-y,shade[layer]);p.fillRect(x,y,1,1,rim[layer]);
+        }
+    }
+    p.end();
+    return sky.scaled(160,256,Qt::IgnoreAspectRatio,Qt::FastTransformation);
+}
 
 void drawBanner(QPainter &p) {
     QRadialGradient sky(389,61,200);
@@ -43,7 +118,10 @@ void drawBanner(QPainter &p) {
 }
 
 QImage face(int design) {
-    if (design>=3) return QImage(happyCat).copy(2,0,160,256);
+    if (design==4) return solarFace();
+    if (design==6) return QImage(":/button.png");
+    const auto path=animationPath(design);
+    if (!path.isEmpty()) return catFace(QImage(path));
     QImage image(160,256,QImage::Format_ARGB32);
     image.fill(QColor("#0b101b"));
     QPainter p(&image);
@@ -184,19 +262,21 @@ QString Backend::capeFile() {
 }
 
 bool Backend::selectCape(int design) {
-    if (design<0 || design>3) return false;
+    if (design<0 || design>6) return false;
     QSaveFile out(capeFile());
     const auto atlas=capeAtlas(design);
     if (!out.open(QIODevice::WriteOnly) || !out.putChar(char(design))
         || out.write(reinterpret_cast<const char*>(atlas.constBits()),atlas.sizeInBytes())!=atlas.sizeInBytes()) return false;
-    if (design>=3) {
-        QImageReader reader(happyCat);
-        if (reader.imageCount()!=157) return false;
-        for (int i=0;i<157;++i) {
+    const auto path=animationPath(design);
+    if (!path.isEmpty()) {
+        QImageReader reader(path);
+        const int count=reader.imageCount();
+        if (count<1 || count>157) return false;
+        for (int i=0;i<count;++i) {
             const auto frame=reader.read();
             const int delay=reader.nextImageDelay();
-            if (frame.size()!=QSize(164,256) || delay<1 || delay>255 || !out.putChar(char(delay))) return false;
-            const QImage image=frame.copy(2,0,160,256).convertToFormat(QImage::Format_RGBA8888);
+            if (frame.isNull() || delay<1 || delay>255 || !out.putChar(char(delay))) return false;
+            const QImage image=catFace(frame).convertToFormat(QImage::Format_RGBA8888);
             if (image.size()!=QSize(160,256) ||
                 out.write(reinterpret_cast<const char*>(image.constBits()),image.sizeInBytes())!=image.sizeInBytes()) return false;
         }
@@ -205,7 +285,7 @@ bool Backend::selectCape(int design) {
 }
 
 bool Backend::applyCape(const QString &game, const QString &data, int design) {
-    if (design<0 || design>3) return false;
+    if (design<0 || design>6) return false;
     const QString base=data+"/games/com.mojang/";
     QFile config(base+"minecraftpe/global_resource_packs.json");
     QJsonArray packs;

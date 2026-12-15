@@ -3,7 +3,8 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {deflateSync} from 'node:zlib'
 const solar=process.argv.includes('--solar')
-const root=solar?'build/solar/':'build/eclipse/'
+const button=process.argv.includes('--button')
+const root=button?'build/button/':solar?'build/solar/':'build/eclipse/'
 function u32(n){let b=Buffer.alloc(4);b.writeUInt32BE(n>>>0);return b}
 function chunk(tag,payload){
   const bytes=Buffer.concat([Buffer.from(tag),payload])
@@ -54,7 +55,9 @@ function sprite(name,palette,rows){
   }))
   save('items/'+name)
 }
-if(solar){
+if(button){
+  (await import('./button.mjs')).render({canvas,dot,box,line,disk,star,edge,save,mix})
+}else if(solar){
   (await import('./solar.mjs')).render({canvas,dot,box,line,disk,star,edge,save,sprite,mix,ink,white})
 }else renderEclipse()
 

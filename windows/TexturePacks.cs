@@ -10,7 +10,8 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 
 sealed class TexturePacks:Panel {
     const string eclipse="Celestial PvP - Eclipse 16x v1.2.1.mcpack";
-    const string solar="Solar 16x v1.2.mcpack";
+    const string solar="Celestial PvP - Solar 16x v1.2.1.mcpack";
+    const string button="Celestial PvP - Button 16x v1.1.2.mcpack";
     readonly string directory;
     readonly Panel list=new Panel{AutoScroll=true};
     readonly Label hint;
@@ -64,7 +65,7 @@ sealed class TexturePacks:Panel {
                     }
                 }catch(ArgumentException){Ui.Logo(card,8,8,38);}
             }else Ui.Logo(card,8,8,38);
-            Ui.Text(card,name,54,6,147,22).UseMnemonic=false;
+            Ui.Text(card,name,54,6,147,22,name.StartsWith("Celestial PvP · ")?12:14).UseMnemonic=false;
             Ui.Text(card,"v"+version+(enabled?"   •   Active":""),54,26,146,21,12).ForeColor=Ui.Muted;
             Ui.Button(card,"Preview",204,10,82,34,()=>Try(()=>Preview(file,name)));
             Ui.Button(card,packs==null?"Open in game":enabled?"Disable":"Enable",291,10,100,34,
@@ -82,41 +83,18 @@ sealed class TexturePacks:Panel {
             Ui.Clear(list);y=0;managed.Clear();
             var packs=BedrockPacks.Locate();
             hint.Text=packs==null?instructions:"One pack at a time. Changes apply on next launch.";
-            foreach(var name in new[]{eclipse,solar}){
+            foreach(var name in new[]{eclipse,solar,button}){
                 var bundled=Path.Combine(directory,name);
                 if(!File.Exists(bundled)){
-                    string resource=name==solar?"Solar.mcpack":"Eclipse.mcpack";
+                    string resource=name==button?"Button.mcpack":name==solar?"Solar.mcpack":"Eclipse.mcpack";
                     using(var input=typeof(TexturePacks).Assembly.GetManifestResourceStream(resource))
                     using(var output=File.Open(bundled,FileMode.CreateNew,FileAccess.Write))input.CopyTo(output);
                 }
                 Try(()=>Card(bundled,packs));
             }
             foreach(var file in Directory.GetFiles(directory,"*.mcpack").OrderBy(x=>x))
-                if(Path.GetFileName(file)!=eclipse && Path.GetFileName(file)!=solar)Try(()=>Card(file,packs));
-            Community("BEST PVP PACK","45ced836-d935-4114-8862-d6f32a7a304d",
-                "9051/732/BEST%20PVP%20PACK%20v1.4.0.mcpack","1c41c309a3efd34958767b08e47b5388f98cf4ce580fecbc084972121119c009");
-            Community("MobileKnight249 Pack","9e4e4a81-d8b9-41e5-95a0-709f38337875",
-                "7506/417/MobileKnight249_Pack.mcpack","7eef7b748245969a6ef7f7989077302b94ffc02787074a03d2032b6d7145c753");
+                if(Path.GetFileName(file)!=eclipse && Path.GetFileName(file)!=solar && Path.GetFileName(file)!=button)Try(()=>Card(file,packs));
         }finally{list.ResumeLayout();}
-    }
-    void Community(string name,string id,string url,string hash){
-        if(managed.Contains(id))return;
-        var row=Ui.Panel(list,0,y,397,60);y+=66;
-        Ui.Text(row,name,12,5,242,24);
-        Ui.Text(row,"Community pack  •  CurseForge",12,29,265,22,12).ForeColor=Ui.Muted;
-        Ui.Button(row,"Download",277,12,110,34,async ()=>{
-            list.Enabled=false;
-            try{
-                hint.Text="Downloading "+name+"…";
-                var data=await System.Threading.Tasks.Task.Run(()=>Updates.Download("https://edge.forgecdn.net/files",url,32*1024*1024));
-                if(IsDisposed)return;
-                if(!Updates.Matches(data,hash))throw new InvalidDataException();
-                using(var f=File.Open(Path.Combine(directory,name+".mcpack"),FileMode.CreateNew,FileAccess.Write))
-                    f.Write(data,0,data.Length);
-                Reload();hint.Text=name+" is ready to preview.";
-            }catch(Exception){hint.Text="Download failed. You can still import a local .mcpack.";}
-            finally{if(!IsDisposed)list.Enabled=true;}
-        });
     }
     void Preview(string file,string name){
         using(var stream=File.OpenRead(file))
@@ -126,9 +104,14 @@ sealed class TexturePacks:Panel {
             var grid=new FlowLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(6)};
             dialog.Controls.Add(grid);
             var samples=new List<ZipArchiveEntry>();
-            foreach(var key in new[]{"environment/overworld_cubemap/cubemap_0","items/diamond_sword","items/apple_golden","items/ender_pearl",
+            var keys=Path.GetFileName(file)==button
+                ?new[]{"environment/overworld_cubemap/cubemap_0","items/totem","items/diamond_helmet","items/netherite_helmet",
+                       "items/diamond_chestplate","items/netherite_chestplate","items/diamond_sword","items/netherite_sword",
+                       "items/diamond_axe","items/bow_standby","items/mace","items/ender_pearl"}
+                :new[]{"environment/overworld_cubemap/cubemap_0","items/diamond_sword","items/apple_golden","items/ender_pearl",
                     "items/bow_standby","items/diamond_chestplate","items/mace","items/totem","items/end_crystal",
-                    "blocks/wool_colored_blue","blocks/tnt_side","blocks/obsidian","blocks/diamond_ore"}){
+                    "blocks/wool_colored_blue","blocks/tnt_side","blocks/obsidian","blocks/diamond_ore"};
+            foreach(var key in keys){
                 var item=zip.GetEntry("textures/"+key+".png");
                 if(item!=null)samples.Add(item);
             }
@@ -194,7 +177,6 @@ sealed class TexturePacks:Panel {
                     }
                 }
                 text=System.Text.RegularExpressions.Regex.Replace(text,"§[a-zA-Z0-9]","").Replace("\n"," ").Trim();
-                if((string)header["uuid"]=="9e4e4a81-d8b9-41e5-95a0-709f38337875")return "Bedwars [16x] by RixyUpTheSky on CurseForge. Short swords, custom particles and three sky options.";
                 return text=="" || text=="pack.description" || text=="pack_description"?"No description provided.":text;
             }
         }

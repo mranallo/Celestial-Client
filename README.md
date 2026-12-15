@@ -58,9 +58,13 @@ Press **K** during mouse-controlled gameplay to open the menu. It uses the same 
 
 - **Modules** groups the HUD modules by Performance, Input and Session. Click a row to toggle it or its three dots to edit its layout. Settings are shared with the launcher.
 - **Layout** lets you drag any module and scroll over it to resize from 50% to 250%. Dimmed modules are disabled. Click the module name to cycle through overlapping modules. Use the minus and plus buttons for precise sizing, Reset to restore the selected module, and the arrow to move the toolbar. Positions and scales save automatically.
-- **Cosmetics** offers Celestial Logo, Launcher Banner, and the animated Happy Cat GIF. Select a design or Remove cape from K → Cosmetics. The choice is saved and sent directly to the running renderer.
+- **Cosmetics** offers Celestial Logo, Launcher Banner, Solar, Button, and two animated GIFs, Happy Cat and [Pop Cat](https://tenor.com/view/popcat-cat-gif-22048751). Select a design or Remove cape from K → Cosmetics. The choice is saved and sent directly to the running renderer.
 
 Press **K** to close from any page. **Esc** goes back one page or closes the main menu. Bedrock controls the separate combo pack's action bar.
+
+### Button
+
+Choose **Texture Packs → Celestial PvP · Button → Preview** to see the 16× claw blades, cat armor, matching Button totem and aurora sky. Enable the pack before launching Minecraft. The photo cape is a separate choice in **Cosmetics** and works with other texture packs too.
 
 ### Local capes
 

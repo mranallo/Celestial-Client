@@ -17,6 +17,8 @@ partial class Launcher {
             using(var output=File.Create(badges))input.CopyTo(output);
             packs.Enable(badges,Array.Empty<string>(),BedrockPacks.BadgeId);
         }
+        packs.UpgradeActiveBundle("Solar.mcpack");
+        packs.UpgradeActiveBundle("Button.mcpack");
         if(!File.Exists(CapeFile))return;
         if(cape==0)packs.Disable(Capes.Id);
         else if(capePending || !packs.Active(Capes.Id)){
@@ -43,7 +45,7 @@ partial class Launcher {
     void RestoreResources(){
         try{
             if(File.Exists(GameFolder))Capes.GamePath=File.ReadAllText(GameFolder);
-            if(File.Exists(CapeFile) && int.TryParse(File.ReadAllText(CapeFile),out int saved) && saved>=0 && saved<=3){
+            if(File.Exists(CapeFile) && int.TryParse(File.ReadAllText(CapeFile),out int saved) && saved>=0 && saved<=6){
                 cape=saved;capePending=true;
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}

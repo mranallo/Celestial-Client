@@ -1,0 +1,16 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Celestial PvP · Button",
+    "description": "Clean 16× PvP textures with claw blades, black-cat diamond armor, Button netherite and a tiny matching totem.",
+    "uuid": "02638ae3-3a47-4a5a-81da-2bd168deac82",
+    "version": [1, 1, 2],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [{
+    "type": "resources",
+    "uuid": "27a9dd1b-47c6-4164-b4fa-f3529abcfd2c",
+    "version": [1, 1, 2]
+  }],
+  "metadata": {"authors": ["Celestial Client"]}
+}

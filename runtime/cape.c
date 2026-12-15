@@ -24,7 +24,7 @@ static int wanted=-1, applied=-1;
 static GLuint cape;
 static unsigned frame;
 #define FRAMES 157
-static int ends[FRAMES];
+static int ends[FRAMES], frameCount;
 static long long startMs;
 static unsigned char animation[FRAMES][160*256*4];
 static int lastFrame=-1;
@@ -75,20 +75,22 @@ static void render(void *user,void *display,void *surface) {
     FILE *f=fopen(fileName,"rb");
     if(!f) return;
     int choice=fgetc(f);
-    if(choice<0 || choice>3) { fclose(f); return; }
+    if(choice<0 || choice>6) { fclose(f); return; }
     if(choice!=wanted) {
         if(fread(pixels,1,sizeof pixels,f)!=sizeof pixels ||
            memcmp(pixels+sizeof pixels-sizeof signature,signature,sizeof signature)) {
             wanted=-1; fclose(f); return;
         }
-        if(choice==3) {
+        frameCount=0;
+        if(choice==3 || choice==5) {
             int duration=0;
             for(int i=0;i<FRAMES;i++) {
                 int delay=fgetc(f);
+                if(delay==EOF && feof(f) && i>0)break;
                 if(delay<=0 || fread(animation[i],1,sizeof animation[i],f)!=sizeof animation[i]) {
                     wanted=-1; fclose(f); return;
                 }
-                ends[i]=duration+=delay;
+                ends[frameCount++]=duration+=delay;
             }
             startMs=now;
         }
@@ -97,11 +99,11 @@ static void render(void *user,void *display,void *surface) {
     }
     fclose(f);
     int current=-1;
-    if(wanted==3) {
-        int tick=(now-startMs)%ends[FRAMES-1];
+    if(frameCount) {
+        int tick=(now-startMs)%ends[frameCount-1];
         current=0;
         while(tick>=ends[current]) ++current;
-        nextCheck=now+ends[current]-tick;
+        if(ends[current]-tick<30)nextCheck=now+ends[current]-tick;
     }
     static long long verifyAt;
     if(cape && applied==wanted && lastFrame==current && now<verifyAt) return;

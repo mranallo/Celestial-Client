@@ -20,6 +20,7 @@ QString base() {
 }
 QString folder() { return base()+"resource_packs"; }
 QString config() { return base()+"minecraftpe/global_resource_packs.json"; }
+const QString buttonId="02638ae3-3a47-4a5a-81da-2bd168deac82";
 const QString celestial="67a6557b-0563-4b3a-a418-b12c793bad41";
 
 QJsonObject readPack(const QDir &dir) {
@@ -66,7 +67,7 @@ QJsonDocument activePacks() {
 }
 
 QVariantList Backend::texturePacks() const {
-    QVariantList result, community;
+    QVariantList result, button, community;
     QSet<QUuid> active;
     for(auto item:activePacks().array())active.insert(QUuid(item.toObject()["pack_id"].toString()));
     for(const auto &entry:QDir(folder()).entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks)){
@@ -78,13 +79,13 @@ QVariantList Backend::texturePacks() const {
         QString id=header["uuid"].toString();
         const bool eclipse=id=="decfea67-63f4-4a99-bcbe-bba98b8fe715";
         const bool solar=id=="de125d9a-51d8-48a3-b742-80fc970b9790";
-        auto &group=(eclipse || solar)?result:community;
+        auto &group=(eclipse || solar)?result:id==buttonId?button:community;
         group.insert(eclipse?0:group.size(),QVariantMap{{"name",name},{"id",id},{"version",header["version"].toArray().toVariantList()},
             {"description",description(dir,header["description"].toString())},
             {"enabled",active.contains(QUuid(id))},{"icon",dir.exists("pack_icon.png")?
                 QUrl::fromLocalFile(dir.filePath("pack_icon.png")):QUrl("qrc:/celestial.svg")}});
     }
-    return result+community;
+    return result+button+community;
 }
 
 QVariantList Backend::packPreview(const QString &id) const {
@@ -109,6 +110,12 @@ QVariantList Backend::packPreview(const QString &id) const {
                 add("subpacks/"+variant+"/"+sky);
                 if(!samples.isEmpty())break;
             }
+        }
+        if(id==buttonId){
+            for(const auto &key:{"totem","diamond_helmet","netherite_helmet","diamond_chestplate",
+                                 "netherite_chestplate","diamond_sword","netherite_sword","diamond_axe",
+                                 "bow_standby","mace","ender_pearl"})
+                add("textures/items/"+QString(key)+".png");
         }
         for(const auto &key:{"items/diamond_sword","items/apple_golden","items/ender_pearl","items/bow_standby",
                              "items/diamond_chestplate","items/mace","items/totem","items/end_crystal",
@@ -204,8 +211,12 @@ QString Backend::importTexturePack(const QUrl &url) {
     return {};
 }
 
+QString Backend::installButton() {
+    return installBundledPack("Button",buttonId,{1,1,2});
+}
+
 QString Backend::installSolar() {
-    return installBundledPack("Solar","de125d9a-51d8-48a3-b742-80fc970b9790",{1,2,0});
+    return installBundledPack("Solar","de125d9a-51d8-48a3-b742-80fc970b9790",{1,2,1});
 }
 
 QString Backend::installEclipse() {
@@ -220,7 +231,9 @@ QString Backend::installBundledPack(const QString &name, const QString &id, cons
         const auto pack=entry.toMap();
         if(pack["id"].toString()!=id)continue;
         const auto old=QJsonArray::fromVariantList(pack["version"].toList());
-        if(old!=QJsonArray{1,0,0} && old!=QJsonArray{1,1,0} && (name!="Eclipse" || old!=QJsonArray{1,2,0}))return {};
+        if(old==version)return {};
+        const auto previous = id==buttonId ? QJsonArray{1,1,1} : QJsonArray{1,2,0};
+        if(old!=QJsonArray{1,0,0} && old!=QJsonArray{1,1,0} && old!=previous)return {};
         if(readPack(QDir(installed))["uuid"]!=id)return {};
         upgrade=true;
     }

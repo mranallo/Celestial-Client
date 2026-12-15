@@ -73,6 +73,7 @@ public:
     Q_INVOKABLE QVariantList texturePacks() const;
     QString installEclipse();
     QString installSolar();
+    QString installButton();
     Q_INVOKABLE QString importTexturePack(const QUrl &url);
     Q_INVOKABLE QString toggleTexturePack(const QString &id, bool enable);
     Q_INVOKABLE void openTextureFolder();

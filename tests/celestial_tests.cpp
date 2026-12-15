@@ -72,7 +72,20 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         const QString solar="de125d9a-51d8-48a3-b742-80fc970b9790";
         QCOMPARE(backend.texturePacks()[0].toMap()["id"].toString(),eclipse);
         QCOMPARE(backend.texturePacks()[1].toMap()["id"].toString(),solar);
-        for(auto key:{solar,eclipse}){
+        const QString button="02638ae3-3a47-4a5a-81da-2bd168deac82";
+        QCOMPARE(backend.installButton(),QString());
+        QCOMPARE(backend.installButton(),QString());
+        QCOMPARE(backend.texturePacks().size(),4);
+        QCOMPARE(backend.texturePacks()[2].toMap()["id"].toString(),button);
+        QCOMPARE(backend.texturePacks()[0].toMap()["name"].toString(),QString("Celestial PvP · Eclipse"));
+        QCOMPARE(backend.texturePacks()[2].toMap()["name"].toString(),QString("Celestial PvP · Button"));
+        const auto buttonPreview=backend.packPreview(button);
+        QCOMPARE(buttonPreview.size(),12);
+        QCOMPARE(buttonPreview.at(1).toMap()["label"].toString(),QString("totem"));
+        QCOMPARE(buttonPreview.at(6).toMap()["label"].toString(),QString("diamond sword"));
+        for(const auto &item:buttonPreview.mid(1))
+            QCOMPARE(QImage(item.toMap()["url"].toUrl().toLocalFile()).size(),QSize(16,16));
+        for(auto key:{solar,eclipse,button}){
             auto samples=backend.packPreview(key);
             QCOMPARE(samples.size(),12);
             for(auto sample:samples)QVERIFY(!QImage(sample.toMap()["url"].toUrl().toLocalFile()).isNull());
@@ -80,12 +93,12 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         for(const auto &entry:backend.texturePacks()){
             const auto info=entry.toMap();
             if(info["id"]==solar){
-                QCOMPARE(info["name"].toString(),QString("Solar"));
+                QCOMPARE(info["name"].toString(),QString("Celestial PvP · Solar"));
                 QVERIFY(info["description"].toString().contains("Spearmace"));
                 QVERIFY(!info["enabled"].toBool());
             }
         }
-        for(const auto &selected:{solar,id,eclipse,solar}){
+        for(const auto &selected:{solar,button,id,eclipse,solar}){
             QCOMPARE(backend.toggleTexturePack(selected,true),QString());
             for(const auto &entry:backend.texturePacks()){
                 const auto info=entry.toMap();
@@ -157,7 +170,7 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             return packs;
         };
         QImage previous;
-        for (int design : {1,2}) {
+        for (int design : {1,2,3,4,5,6}) {
             QVERIFY(Backend::applyCape(game,temp.path(),design));
             QCOMPARE(active().size(),2);
             QCOMPARE(active().last().toObject()["pack_id"].toString(),"other");
@@ -441,14 +454,14 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         click(center+QPoint(0,79));
         QCOMPARE(menu->property("page").toInt(),3);
         auto prefs=menu->property("settings").value<QObject *>();
-        click(center+QPoint(-148,0));
+        click(center+QPoint(-148,-112));
         QCOMPARE(prefs->property("cape").toInt(),1);
         if (qEnvironmentVariableIsSet("CELESTIAL_CAPE_TEST_DIR"))
             QFile::copy(Backend::capeFile(),qEnvironmentVariable("CELESTIAL_CAPE_TEST_DIR")+"/logo.rgba");
-        click(center+QPoint(0,0));
+        click(center+QPoint(0,-112));
         QCOMPARE(prefs->property("cape").toInt(),2);
         {
-            click(center+QPoint(148,0));
+            click(center+QPoint(148,-112));
             QCOMPARE(prefs->property("cape").toInt(),3);
             QFile file(Backend::capeFile());
             QVERIFY(file.open(QIODevice::ReadOnly));
@@ -464,12 +477,54 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             }
             QCOMPARE(duration,5230);
         }
+        click(center+QPoint(-148,72));
+        QCOMPARE(prefs->property("cape").toInt(),4);
+        const int atlasSize=1+1024*512*4;
+        QCOMPARE(QFile(Backend::capeFile()).size(),atlasSize);
+        if (qEnvironmentVariableIsSet("CELESTIAL_CAPE_TEST_DIR"))
+            QFile::copy(Backend::capeFile(),qEnvironmentVariable("CELESTIAL_CAPE_TEST_DIR")+"/solar.rgba");
+        click(center+QPoint(0,72));
+        QCOMPARE(prefs->property("cape").toInt(),5);
+        {
+            QFile file(Backend::capeFile());
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            const int frameSize=160*256*4;
+            QCOMPARE(file.size(),atlasSize+42*(1+frameSize));
+            QVERIFY(file.seek(atlasSize));
+            QByteArray first;
+            bool animated=false;
+            for (int i=0;i<42;++i) {
+                char delay;
+                QVERIFY(file.getChar(&delay));
+                QCOMPARE(int(delay),100);
+                const auto frame=file.read(frameSize);
+                if (i==0) first=frame;
+                else if (first!=frame) animated=true;
+            }
+            QVERIFY(animated);
+        }
+        if (qEnvironmentVariableIsSet("CELESTIAL_CAPE_TEST_DIR"))
+            QFile::copy(Backend::capeFile(),qEnvironmentVariable("CELESTIAL_CAPE_TEST_DIR")+"/pop-cat.rgba");
+        click(center+QPoint(148,72));
+        QCOMPARE(prefs->property("cape").toInt(),6);
+        QCOMPARE(QFile(Backend::capeFile()).size(),atlasSize);
+        const QImage portrait(":/button.png");
+        QCOMPARE(portrait.size(),QSize(160,256));
+        QFile buttonFile(Backend::capeFile());
+        QVERIFY(buttonFile.open(QIODevice::ReadOnly));
+        QCOMPARE(buttonFile.read(1),QByteArray(1,char(6)));
+        QImage atlas(1024,512,QImage::Format_RGBA8888);
+        QCOMPARE(buttonFile.read(reinterpret_cast<char *>(atlas.bits()),atlas.sizeInBytes()),atlas.sizeInBytes());
+        for(int x:{16,192})
+            QCOMPARE(atlas.copy(x,16,160,256),portrait.convertToFormat(QImage::Format_RGBA8888));
+        if (qEnvironmentVariableIsSet("CELESTIAL_CAPE_TEST_DIR"))
+            QFile::copy(Backend::capeFile(),qEnvironmentVariable("CELESTIAL_CAPE_TEST_DIR")+"/button.rgba");
         QTest::qWait(60);
         if (qEnvironmentVariableIsSet("CELESTIAL_CAPE_SHOT"))
             menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_CAPE_SHOT"));
-        click(center+QPoint(-90,164));
+        click(center+QPoint(-90,236));
         QCOMPARE(prefs->property("cape").toInt(),0);
-        click(center+QPoint(90,164));
+        click(center+QPoint(90,236));
         QCOMPARE(menu->property("page").toInt(),0);
         click(center-QPoint(0,37));
         QTest::qWait(40);

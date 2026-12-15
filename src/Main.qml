@@ -29,7 +29,7 @@ ApplicationWindow {
         property int cape: 0
         property string chatNames: "TechnoLion44"
         Component.onCompleted: {
-            if (cape === 4) cape = 3
+            if (cape < 0 || cape > 6) cape = 0
             if (!addedNowPlaying) { modules |= 32; addedNowPlaying = true; sync() }
         }
         property string positions: "{}"
@@ -226,7 +226,7 @@ ApplicationWindow {
                         required property var modelData
                         width: packList.width-8; height: 71+packDescription.implicitHeight; radius: 8; color: "#1d2532"
                         Image { x: 8; y: 8; width: 38; height: 38; source: modelData.icon; fillMode: Image.PreserveAspectFit }
-                        Txt { x: 56; y: 8; width: 154; textFormat: Text.PlainText; elide: Text.ElideRight; text: modelData.name; font.bold: true }
+                        Txt { x: 56; y: 8; width: 154; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; textFormat: Text.PlainText; elide: Text.ElideRight; text: modelData.name; font.bold: true }
                         Small { x: 56; y: 30; text: "v"+modelData.version.join(".")+(modelData.enabled?"   •   Active":"") }
                         Rectangle { x: 10; y: 53; width: parent.width-20; height: 1; color: "#303f55" }
                         Small {
