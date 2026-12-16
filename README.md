@@ -57,6 +57,12 @@ Press **K** during mouse-controlled gameplay to open the menu. It uses the same 
 
 Press **K** to close from any page. **Esc** goes back one page or closes the main menu.
 
+### Music
+
+Press **K → Music**, choose one of three playlist tabs and use **Rename** to give it a name. **Import music** copies one or more MP3, OGG Vorbis, WAV or FLAC files into your local library and adds them to the selected playlist. Name a file `Artist - Title.ogg` to show the artist in Now Playing. Imported songs stay on this computer in `~/.local/share/Celestial/Music` on Linux or `%LOCALAPPDATA%\CelestialClient\Imported Music` on Windows.
+
+Click a library song to add it to any playlist. Removing a song from a playlist keeps its library copy. Switching tabs stops playback. The player remembers your last tab, playlist names and song order.
+
 ### Button
 
 Choose **Texture Packs → Celestial PvP · Button → Preview** to see the 16× claw blades, cat armor, matching Button totem and aurora sky. Enable the pack before launching Minecraft. The photo cape is a separate choice in **Cosmetics** and works with other texture packs too.

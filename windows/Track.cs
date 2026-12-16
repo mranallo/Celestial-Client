@@ -27,6 +27,11 @@ sealed class Track {
     }
     public static Track For(string path){
         string key=Path.GetFileNameWithoutExtension(path);
+        if(path.StartsWith("@local/")){
+            key=key.Replace('_',' ');
+            int split=key.IndexOf(" - ",StringComparison.Ordinal);
+            return split>0?new Track(key.Substring(split+3),key.Substring(0,split),null):new Track(key,"Local music",null);
+        }
         if(catalog.TryGetValue(key,out var track))return track;
         return new Track(key.Replace('_',' '),"Unknown artist",null);
     }

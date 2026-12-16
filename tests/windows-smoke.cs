@@ -207,10 +207,37 @@ class Smoke {
             Assert((bool)Call(player,"Scan",libraryFolder));
             var tracks=(ListBox)Field(player,"tracks");
             Assert(tracks.Items.Count==1 && tracks.Items[0].ToString()=="Sweden");
+            var tabs=(Button[])Field(player,"tabs");
+            var rename=(Button)Field(player,"rename");
+            Assert(tabs.Length==3);
+            tabs[1].PerformClick();rename.PerformClick();
+            ((TextBox)Field(player,"renameField")).Text="  Night mix  ";
+            rename.PerformClick();
+            Assert(tabs[1].Text=="Night mix");
+            var songFile=Path.Combine(root,"Test Artist - calm3.wav");
+            using(var writer=new NAudio.Wave.WaveFileWriter(songFile,new NAudio.Wave.WaveFormat(44100,16,1)))
+                writer.Write(new byte[8820],0,8820);
+            Call(player,"ImportFiles",(object)new[]{songFile,songFile});
+            var playlist=(ListBox)Field(player,"list");
+            Assert(playlist.Items.Count==1 && playlist.Items[0].ToString()=="1.  calm3");
+            File.Delete(songFile);
+            using(var source=new SongSource(Path.Combine(root,"Imported Music",Path.GetFileName(songFile))))
+                Assert(source.Read(new float[100],0,100)==100);
+            var imported=Track.For("@local/Test Artist - calm3.wav");
+            Assert(imported.Artist=="Test Artist" && imported.Title=="calm3");
+            tabs[2].PerformClick();Assert(playlist.Items.Count==0);
+            tabs[0].PerformClick();Assert(playlist.Items.Count==0);
+            tabs[1].PerformClick();Assert(playlist.Items.Count==1);
             player.AdjustVolume(1);
             Assert(File.ReadAllText(Path.Combine(root,"volume.txt"))=="55");
             Picture(player,"music");player.Hide();Assert(menu.Visible);
             launcher.Close();
+        }
+        using(var reopened=new Music(root)){
+            reopened.OpenLibrary(new Rectangle(0,0,1024,768));
+            Assert(((ListBox)Field(reopened,"list")).Items.Count==1);
+            Assert(((Button[])Field(reopened,"tabs"))[1].Text=="Night mix");
+            Assert(((ListBox)Field(reopened,"tracks")).Items.Count==2);
         }
         using(var restored=new Launcher(root))Assert(((Hud)Field(restored,"hud")).Theme.Name=="Aurora");
     }

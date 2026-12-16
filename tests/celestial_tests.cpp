@@ -466,6 +466,7 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             if(expression.hasError())qWarning()<<expression.error();
             return result;
         };
+        evalMusic("selectPlaylist(0);save([])");
         music->setProperty("library",QVariantMap{{"game/pigstep.ogg",QUrl("file:///pigstep.ogg")},
                                                 {"game/clark.ogg",QUrl("file:///clark.ogg")}});
         auto search=menu->findChild<QQuickItem *>("musicSearch");
@@ -478,6 +479,22 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         evalMusic("add('game/clark.ogg'); add('game/pigstep.ogg'); move(1,0)");
         QCOMPARE(evalMusic("queue.join(',')").toString(),QString("game/pigstep.ogg,game/clark.ogg"));
         QCOMPARE(evalMusic("JSON.parse(settings.playlist)[0]").toString(),QString("game/pigstep.ogg"));
+        evalMusic("selectPlaylist(1);save([]);beginRename()");
+        auto rename=menu->findChild<QQuickItem *>("playlistName");
+        QVERIFY(rename && rename->hasActiveFocus());
+        QTest::keyClick(menu,Qt::Key_K);
+        QCOMPARE(rename->property("text").toString(),QString("k"));
+        QVERIFY(menu->isVisible());
+        rename->setProperty("text","  Night mix  ");
+        QTest::keyClick(menu,Qt::Key_Return);
+        QCOMPARE(evalMusic("JSON.parse(settings.playlistNames)[1]").toString(),QString("Night mix"));
+        evalMusic("add('game/clark.ogg');selectPlaylist(2);save([]);selectPlaylist(3)");
+        QCOMPARE(evalMusic("slot").toInt(),2);
+        QCOMPARE(evalMusic("queue.length").toInt(),0);
+        evalMusic("selectPlaylist(1)");
+        QCOMPARE(evalMusic("queue.join(',')").toString(),QString("game/clark.ogg"));
+        evalMusic("save([]);selectPlaylist(0)");
+        QCOMPARE(evalMusic("queue.join(',')").toString(),QString("game/pigstep.ogg,game/clark.ogg"));
         evalMusic("remove(0); remove(0)");
         QCOMPARE(evalMusic("queue.length").toInt(),0);
         evalMusic("settings.musicLoop=false");
@@ -494,6 +511,31 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QCOMPARE(evalMusic("timestamp(65000)").toString(),QString("1:05"));
         if(qEnvironmentVariableIsSet("CELESTIAL_LONG_AUDIO_TEST")){
             auto audio=QUrl::fromLocalFile(qEnvironmentVariable("CELESTIAL_LONG_AUDIO_TEST"));
+            QTemporaryDir imported;
+            const auto artist=QDir(imported.path()).dirName().replace('_',' ');
+            const auto filename=artist+" - Night Sky.ogg";
+            const auto local=imported.filePath(filename);
+            QVERIFY(QFile::copy(audio.toLocalFile(),local));
+            music->setProperty("library",QVariantMap{{"input",QUrl::fromLocalFile(local)}});
+            evalMusic("selectPlaylist(1); importFiles([library.input,library.input])");
+            QCOMPARE(evalMusic("queue.length").toInt(),1);
+            QCOMPARE(evalMusic("queue[0]").toString(),"@local/"+filename);
+            QCOMPARE(evalMusic("title(queue[0])").toString(),QString("Night Sky"));
+            QCOMPARE(evalMusic("info(queue[0]).artist").toString(),artist);
+            QVERIFY(QFile::remove(local));
+            const auto path=backend.importedTracks().value("@local/"+filename).toUrl().toLocalFile();
+            auto removeSong=qScopeGuard([&]{QFile::remove(path);});
+            QVERIFY(QFileInfo::exists(path));
+            evalMusic("reloadLibrary();loadQueue();play(0)");
+            QTRY_VERIFY(music->property("playing").toBool());
+            QCOMPARE(evalMusic("track.title").toString(),QString("Night Sky"));
+            if(qEnvironmentVariableIsSet("CELESTIAL_MUSIC_SHOT")){
+                QTest::qWait(100);
+                menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_MUSIC_SHOT"));
+            }
+            evalMusic("selectPlaylist(2)");
+            QCOMPARE(music->property("current").toInt(),-1);
+            evalMusic("selectPlaylist(1);save([]);selectPlaylist(0)");
             music->setProperty("library",QVariantMap{{"calm3.ogg",audio},{"pigstep_master.ogg",audio}});
             evalMusic("add('calm3.ogg');add('pigstep_master.ogg');play(1)");
             auto player=music->findChild<QObject *>("musicPlayer");

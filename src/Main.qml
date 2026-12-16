@@ -38,6 +38,12 @@ ApplicationWindow {
         property string playlist: "[]"
         property bool musicLoop: false
         property real musicVolume: 0.5
+        // Qt Settings can write defaults for subsequent fields when a key is missing.
+        // Append new settings after all fields from previous versions.
+        property int activePlaylist: 0
+        property string playlistNames: '["My playlist","Playlist 2","Playlist 3"]'
+        property string playlist2: "[]"
+        property string playlist3: "[]"
     }
     readonly property var themes: backend.menuThemes()
     readonly property var menuColors: themes.find(t => t.name === prefs.menuTheme) || themes[0]

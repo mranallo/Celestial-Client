@@ -69,6 +69,8 @@ public:
     Q_INVOKABLE QVariantMap musicLibrary() const;
     Q_INVOKABLE QVariantMap folderTracks(const QUrl &folder) const;
     Q_INVOKABLE QVariantMap trackCatalog() const;
+    Q_INVOKABLE QVariantMap importedTracks() const;
+    Q_INVOKABLE QStringList importMusic(const QList<QUrl> &urls) const;
     Q_INVOKABLE QVariantList packPreview(const QString &id) const;
     Q_INVOKABLE QVariantList texturePacks() const;
     QString installEclipse();

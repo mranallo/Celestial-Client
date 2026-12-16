@@ -53,7 +53,7 @@ Celestial checks at startup and hourly while open. A verified newer copy is stag
 
 ## Music
 
-Open Music and add tracks to the playlist in the desired order. Click a playlist song to start it. Use the row buttons to reorder or remove songs. Left restarts the current song after ten seconds or skips back earlier. Right advances, and Up and Down adjust volume. Close the player window to keep listening. If automatic discovery fails, use Choose folder to select an accessible Minecraft sounds/music directory containing Ogg Vorbis files. Set the in-game Music volume to zero to avoid overlap. The playlist stores relative paths. Audio files remain on the player's computer.
+Open Music and choose one of the [three playlist tabs](../README.md#music). Use **Rename** to name it or **Import music** to add local MP3, OGG Vorbis, WAV or FLAC files. Your existing playlist is in the first tab. Click a playlist song to start it. Use the row buttons to reorder or remove songs. Left restarts the current song after ten seconds or skips back earlier. Right advances, and Up and Down adjust volume. Close the player window to keep listening. If automatic discovery fails, use Choose folder to select an accessible Minecraft sounds/music directory containing Ogg Vorbis files. Set the in-game Music volume to zero to avoid overlap. The playlist stores relative paths. Audio files remain on the player's computer.
 
 This build embeds NAudio and NVorbis. See NAudio-license.txt and NVorbis-license.txt for notices.
 

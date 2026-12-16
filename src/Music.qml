@@ -13,34 +13,99 @@ Rectangle {
     readonly property var catalog: backend.trackCatalog()
     readonly property var track: playing && current>=0 && current<queue.length ? info(queue[current]) : null
     function info(id) {
+        if(id.startsWith("@local/")){
+            const name=id.slice(7).replace(/\.[^.]+$/,"").replace(/_/g," ")
+            const split=name.indexOf(" - ")
+            return {title: split>0?name.slice(split+3):name,
+                    artist: split>0?name.slice(0,split):"Local music", cover:"qrc:/celestial.svg"}
+        }
         const key=id.split("/").pop().replace(/\.ogg$/i,"").toLowerCase()
         return catalog[key] || {title: key.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()),
                                 artist: "Unknown artist", cover: "qrc:/celestial.svg"}
     }
     property string problem: ""
-    readonly property bool searching: visible && search.activeFocus
+    property bool renaming: false
+    readonly property bool searching: visible && (search.activeFocus || renameField.activeFocus)
+    readonly property int slot: Math.max(0,Math.min(2,settings.activePlaylist))
+    readonly property var slots: ["playlist","playlist2","playlist3"]
+    readonly property var names: {
+        try {
+            const saved=JSON.parse(settings.playlistNames)
+            if(Array.isArray(saved) && saved.length===3 && saved.every(n=>typeof n==="string" && n.trim()))return saved
+        } catch (_) {}
+        return ["My playlist","Playlist 2","Playlist 3"]
+    }
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
-    readonly property var results: Object.keys(library).filter(id => (title(id)+" "+id).toLowerCase().includes(search.text.trim().toLowerCase()))
-        .sort((a,b) => title(a).localeCompare(title(b)))
+    readonly property var results: Object.keys(library).filter(id => {
+        const song=info(id)
+        const artist=song.artist==="Unknown artist"?"":song.artist
+        return (song.title+" "+artist+" "+id).toLowerCase().includes(search.text.trim().toLowerCase())
+    }).sort((a,b) => title(a).localeCompare(title(b)))
     width: Math.min(830,parent.width-24); height: Math.min(550,parent.height-24)
     color: "#10141c"; radius: 18; border.color: "#36659f"
     function title(id) { return info(id).title }
-    onVisibleChanged: {
-        if (!visible) { search.focus = false; return }
+    function reloadLibrary() {
         const custom=settings.musicFolder.toString() ? backend.folderTracks(settings.musicFolder) : ({})
-        library = Object.keys(custom).length ? custom : backend.musicLibrary()
-        if (current < 0) {
-            try { queue = JSON.parse(settings.playlist).filter(id=>library[id]) }
-            catch (_) { queue = [] }
+        library=Object.assign({},backend.musicLibrary(),custom,backend.importedTracks())
+    }
+    onVisibleChanged: {
+        if (!visible) { search.focus=false; renaming=false; return }
+        reloadLibrary()
+        if(current<0)loadQueue()
+    }
+    function loadQueue() {
+        try { queue=JSON.parse(settings[slots[slot]]).filter(id=>typeof id==="string") }
+        catch (_) { queue=[] }
+        list.positionViewAtBeginning()
+    }
+    function selectPlaylist(index) {
+        if(!Number.isInteger(index) || index<0 || index>=slots.length || index===slot)return
+        stop()
+        problem=""
+        renaming=false
+        settings.activePlaylist=index
+        settings.sync()
+        loadQueue()
+        panel.forceActiveFocus()
+    }
+    function beginRename() {
+        renaming=true
+        renameField.text=names[slot]
+        renameField.forceActiveFocus()
+        renameField.selectAll()
+    }
+    function finishRename(commit) {
+        const name=renameField.text.trim()
+        if(commit && name){
+            const updated=names.slice()
+            updated[slot]=name
+            settings.playlistNames=JSON.stringify(updated)
+            settings.sync()
         }
+        renaming=false
+        panel.forceActiveFocus()
     }
     function save(items) {
-        queue = items
-        settings.playlist = JSON.stringify(items)
+        queue=items
+        settings[slots[slot]]=JSON.stringify(items)
         settings.sync()
         panel.forceActiveFocus()
     }
+    function importFiles(files) {
+        const ids=backend.importMusic(files)
+        if(!ids.length){problem="Could not import audio. Choose MP3, OGG, WAV or FLAC files.";return}
+        library=Object.assign({},library,backend.importedTracks())
+        const items=queue.slice()
+        for(const id of ids)if(!items.includes(id))items.push(id)
+        const count=items.length-queue.length
+        search.text=""
+        save(items)
+        list.positionViewAtEnd()
+        problem=(count?"Added "+count+" to "+names[slot]+".":"Already in this playlist.")+
+                (ids.length<files.length?" Skipped "+(files.length-ids.length)+" files.":"")
+    }
     function add(id) {
+        problem=""
         save(queue.concat([id]))
         list.positionViewAtEnd()
     }
@@ -53,6 +118,7 @@ Rectangle {
         save(items)
     }
     function remove(i) {
+        problem=""
         const items = queue.slice()
         items.splice(i,1)
         const resume = current===i && playing
@@ -65,6 +131,7 @@ Rectangle {
     function play(i) {
         panel.forceActiveFocus()
         if(i<0 || i>=queue.length) { stop(); return }
+        if(!library[queue[i]]){stop();problem="Song unavailable. Check the music folder.";return}
         problem=""
         current=i
         player.stop()
@@ -105,7 +172,7 @@ Rectangle {
         function onTrackRequested(direction) { if (!panel.Window.window.visible) panel.skip(direction) }
     }
     component Txt: Text {
-        color: "#eaf2ff"; font.pixelSize: 14; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
+        textFormat: Text.PlainText; color: "#eaf2ff"; font.pixelSize: 14; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
     }
     component Btn: Rectangle {
         id: b
@@ -115,7 +182,11 @@ Rectangle {
         opacity: enabled?1:0.4
         color: ma.containsMouse?"#245eb0":"#1a2230"
         border.color: ma.containsMouse?"#5da4ff":"#324662"
-        Txt { anchors.centerIn: parent; text: b.label; font.bold: true }
+        Txt {
+            anchors.centerIn: parent; width: parent.width-8
+            horizontalAlignment: Text.AlignHCenter; text: b.label; font.bold: true
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11
+        }
         MouseArea {
             id: ma; anchors.fill: parent; hoverEnabled: true
             cursorShape: Qt.PointingHandCursor; onClicked: b.clicked()
@@ -123,17 +194,64 @@ Rectangle {
     }
     Btn { x: 18; y: 16; width: 74; label: "‹  Back"; onClicked: panel.back() }
     Txt { x: 108; y: 16; height: 34; text: "♫   Music"; font.pixelSize: 22; font.bold: true }
-    Txt { anchors.right: parent.right; anchors.rightMargin: 22; y: 16; height: 34; color: "#90a5c4"; text: panel.settings.musicLoop ? "Repeats in order" : "Plays in order" }
+    Btn {
+        objectName: "importMusic"
+        x: search.x+search.width-width; y: 16; width: Math.min(126,search.width-184); label: "+  Import music"
+        onClicked: {panel.renaming=false; filePicker.open()}
+    }
+    FileDialog {
+        id: filePicker
+        title: "Import songs into "+panel.names[panel.slot]
+        fileMode: FileDialog.OpenFiles
+        nameFilters: ["Audio files (*.ogg *.mp3 *.wav *.flac *.OGG *.MP3 *.WAV *.FLAC)"]
+        onAccepted: panel.importFiles(selectedFiles)
+    }
+    Row {
+        x: list.x; y: 16; spacing: 5
+        Repeater {
+            model: panel.names
+            delegate: Btn {
+                required property int index
+                required property string modelData
+                width: (list.width-10)/3
+                label: modelData
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData
+                Accessible.selected: panel.slot===index
+                Accessible.onPressAction: panel.selectPlaylist(index)
+                color: panel.slot===index?"#245eb0":"#1a2230"
+                border.color: panel.slot===index?"#72b4ff":"#324662"
+                onClicked: panel.selectPlaylist(index)
+            }
+        }
+    }
     TextField {
         id: search; objectName: "musicSearch"
         x: 18; y: 66; width: parent.width/2-26; height: 39; leftPadding: 12
-        placeholderText: "Search Minecraft music"; placeholderTextColor: "#92a6c2"
+        placeholderText: "Search music or artist"; placeholderTextColor: "#92a6c2"
         color: "white"; font.pixelSize: 14; selectByMouse: true
         background: Rectangle { color: "#0b1018"; radius: 8; border.color: search.activeFocus?"#509eff":"#324662" }
         Keys.onEscapePressed: { focus=false; text="" }
         onAccepted: if(panel.results.length)panel.add(panel.results[0])
     }
-    Txt { x: parent.width/2+10; y: 66; height: 39; text: "My playlist   ·   "+panel.queue.length; font.bold: true }
+    Txt {
+        visible: !panel.renaming; x: list.x+2; y: 66; height: 39; width: list.width-194
+        text: panel.names[panel.slot]+"   ·   "+panel.queue.length; font.bold: true
+    }
+    TextField {
+        id: renameField; objectName: "playlistName"; visible: panel.renaming
+        x: list.x; y: 66; width: list.width-194; height: 39; leftPadding: 9
+        maximumLength: 32; color: "white"; font.pixelSize: 14; selectByMouse: true
+        background: Rectangle { color: "#0b1018"; radius: 8; border.color: "#509eff" }
+        onAccepted: panel.finishRename(true)
+        Keys.onEscapePressed: panel.finishRename(false)
+    }
+    Btn {
+        objectName: "renamePlaylist"
+        anchors.right: parent.right; anchors.rightMargin: 125; y: 68; width: 76
+        label: panel.renaming?"Save":"Rename"
+        onClicked: panel.renaming?panel.finishRename(true):panel.beginRename()
+    }
     Btn {
         objectName: "musicLoopButton"
         anchors.right: parent.right; anchors.rightMargin: 20; y: 68; width: 98
@@ -154,7 +272,7 @@ Rectangle {
             required property string modelData
             height: 40; width: tracks.width-8; radius: 6
             color: pick.containsMouse?"#204878":"#161e2a"
-            Txt { x: 10; width: parent.width-52; height: parent.height; text: panel.title(modelData) }
+            Txt { x: 10; width: parent.width-52; height: parent.height; text: panel.title(modelData)+(modelData.startsWith("@local/")?"  ·  "+panel.info(modelData).artist:"") }
             Txt { x: parent.width-32; height: parent.height; text: "+"; color: "#8ebeff"; font.pixelSize: 22 }
             MouseArea {
                 id: pick; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -177,7 +295,7 @@ Rectangle {
             color: index===panel.current?"#21477a":"#161e2a"
             Txt {
                 x: 10; height: parent.height; width: parent.width-126
-                text: (index+1)+".  "+panel.title(modelData)
+                text: (index+1)+".  "+panel.title(modelData)+(panel.library[modelData]?"":"  (missing)")
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panel.play(index) }
             }
             Row {
@@ -227,9 +345,9 @@ Rectangle {
             if(!Object.keys(songs).length){ panel.problem="No OGG tracks in this folder."; return }
             panel.stop()
             panel.problem=""
-            panel.library=songs
             panel.settings.musicFolder=selectedFolder
-            panel.save(panel.queue.filter(id=>songs[id]))
+            panel.settings.sync()
+            panel.reloadLibrary()
         }
     }
     Txt {
