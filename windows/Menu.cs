@@ -36,19 +36,19 @@ static class Ui {
             AutoEllipsis=true,TextAlign=center?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft};
         label.SetBounds(x,y,w,h);parent.Controls.Add(label);return label;
     }
+    public static void StyleButton(Button b,MenuTheme colors,bool primary=false){
+        b.BackColor=primary?colors.Selected:colors.Button;
+        b.ForeColor=primary?colors.Light:Color.White;
+        b.FlatAppearance.BorderColor=primary?colors.Accent:colors.Line;
+        b.FlatAppearance.MouseOverBackColor=colors.Hover;
+        b.FlatAppearance.MouseDownBackColor=colors.Hover;
+    }
     public static Button Button(Control parent,string text,int x,int y,int w,int h,Action click,bool primary=false){
         var b=new Button{Text=text,UseMnemonic=false,Font=Font(13),FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,TabStop=false,
             BackColor=primary?Blue:Color.FromArgb(20,24,32),ForeColor=Color.White};
         b.FlatAppearance.BorderColor=primary?Color.FromArgb(117,173,255):Color.FromArgb(48,61,81);
         b.FlatAppearance.MouseOverBackColor=Color.FromArgb(36,94,176);
-        var colors=(parent as ThemedPanel)?.Theme;
-        if(colors!=null){
-            b.BackColor=primary?colors.Selected:colors.Button;
-            b.ForeColor=primary?colors.Light:Color.White;
-            b.FlatAppearance.BorderColor=primary?colors.Accent:colors.Line;
-            b.FlatAppearance.MouseOverBackColor=colors.Hover;
-            b.FlatAppearance.MouseDownBackColor=colors.Hover;
-        }
+        if(parent is ThemedPanel panel && panel.Theme!=null)StyleButton(b,panel.Theme,primary);
         b.SetBounds(x,y,w,h);
         if(parent is TexturePacks || (parent.Width==464 && h>30) || (parent.Width==350 && h==48) || (parent is Launcher)){
             b.FlatAppearance.BorderSize=0;
@@ -170,25 +170,21 @@ partial class Launcher {
         music.OpenLibrary(Screen.FromHandle(game).Bounds);
     }
     void Modules(int category){
-        Page("modules",498,438);
-        ThemePicker(74,382,()=>Modules(category));
+        Page("modules",498,410);
+        ThemePicker(74,354,()=>Modules(category));
         var groups=new[]{"HUD modules","Performance","Input","Session"};
         int[] categories={2,2,2,3,1,3};
-        var left=Ui.Panel(gameMenu,0,0,224,372,menuTheme);
+        var left=Ui.Panel(gameMenu,0,0,224,344,menuTheme);
         Ui.Logo(left,16,13,23);
         Ui.Text(left,"CELESTIAL",47,0,170,48);
         for(int j=0;j<4;j++){
             int filter=j;
             Ui.Button(left,groups[j],1,48+j*42,222,42,()=>Modules(filter),category==j);
         }
-        var colors=new[]{"Blue","Ice","Violet"};
-        Ui.Button(left,"HUD color   •   "+colors[theme],1,216,222,28,()=>{
-            theme=(theme+1)%palette.Length;hud.Accent=palette[theme];Save();Modules(category);
-        });
-        Ui.Button(left,"Edit layout",1,244,118,42,()=>Edit(-1));
-        Ui.Button(left,"Reset all",119,244,104,42,()=>{foreach(var t in hud.Tiles)t.Reset();Save();});
-        Ui.Button(left,"Visuals  /  Camera",1,286,222,42,()=>VisualMenu(0));
-        Ui.Button(left,"Back",1,328,222,42,Home);
+        Ui.Button(left,"Edit layout",1,216,118,42,()=>Edit(-1));
+        Ui.Button(left,"Reset all",119,216,104,42,()=>{foreach(var t in hud.Tiles)t.Reset();Save();});
+        Ui.Button(left,"Visuals  /  Camera",1,258,222,42,()=>VisualMenu(0));
+        Ui.Button(left,"Back",1,300,222,42,Home);
         var indices=Hud.Order.Where(i=>category==0 || category==categories[i]).ToArray();
         var right=Ui.Panel(gameMenu,238,0,260,86+42*indices.Length,menuTheme);
         Ui.Text(right,groups[category],16,0,230,48);

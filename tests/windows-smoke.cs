@@ -145,11 +145,10 @@ class Smoke {
             void Theme(string name){
                 var bar=menu.Controls.OfType<Panel>().Single(p=>p.Name=="themePicker");
                 bar.Controls.OfType<Button>().Single(b=>b.AccessibleName==name).PerformClick();
-                Assert(((MenuTheme)Field(launcher,"menuTheme")).Name==name);
+                Assert(hud.Theme.Name==name);
                 Assert(File.ReadAllLines(Path.Combine(root,"layout.txt")).Last()==name);
             }
             Call(launcher,"Home");
-            var hudColor=hud.Accent;
             Assert(MenuTheme.All.Length==6);
             foreach(var theme in MenuTheme.All.Reverse()){
                 Theme(theme.Name);
@@ -162,13 +161,13 @@ class Smoke {
             Call(launcher,"Modules",2);Theme("Solar");
             Assert(menu.Controls.OfType<Panel>().Any(p=>p.Controls.OfType<Label>().Any(l=>l.Text=="Input")));
             Call(launcher,"Modules",0);Theme("Aurora");Picture(menu,"modules");
-            Assert(hud.Accent==hudColor);
-            Assert(menu.Controls.OfType<Panel>().All(p=>p.BackColor==((MenuTheme)Field(launcher,"menuTheme")).Surface));
+            Assert(hud.Theme.Name=="Aurora");
+            Assert(menu.Controls.OfType<Panel>().All(p=>p.BackColor==hud.Theme.Surface));
             menu.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Button>()).Single(b=>b.Text.Contains("Visuals")).PerformClick();
             Button Visual(string label)=>menu.Controls.OfType<Panel>().Single().Controls.OfType<Button>().Single(b=>b.Text.Trim()==label);
             Visual("Low Fire").PerformClick();
             Assert(new Visuals(root)["fire"]==1);
-            Assert(menu.Controls.OfType<Panel>().Single().BackColor==((MenuTheme)Field(launcher,"menuTheme")).Surface);
+            Assert(menu.Controls.OfType<Panel>().Single().BackColor==hud.Theme.Surface);
             Picture(menu,"effects");
             Visual("Low Fire").PerformClick();
             Visual("Camera").PerformClick();
@@ -187,6 +186,17 @@ class Smoke {
             }
             Call(launcher,"Home");
             hud.Edit(new Rectangle(0,0,1024,768),5);
+            Assert(hud.BackColor==hud.Theme.Button);
+            Assert(((Panel)Field(hud,"toolbar")).BackColor==hud.Theme.Surface);
+            using(var snapshot=new Bitmap(hud.Width,hud.Height)){
+                hud.SongProgress=()=>0.5f;
+                hud.DrawToBitmap(snapshot,hud.ClientRectangle);
+                var fps=hud.Tiles[4].Box(hud.Size);
+                var song=hud.Tiles[5].Box(hud.Size);
+                Assert(snapshot.GetPixel(fps.X+2,fps.Y+10).ToArgb()==hud.Theme.Accent.ToArgb());
+                Assert(snapshot.GetPixel(song.X+90,song.Y+70).ToArgb()==hud.Theme.Accent.ToArgb());
+                Assert(snapshot.GetPixel(song.X+250,song.Y+70).ToArgb()==hud.Theme.Line.ToArgb());
+            }
             Picture(hud,"layout");hud.EndEdit();
             Call(launcher,"OpenMusic");
             var player=(Music)Field(launcher,"music");
@@ -202,7 +212,7 @@ class Smoke {
             Picture(player,"music");player.Hide();Assert(menu.Visible);
             launcher.Close();
         }
-        using(var restored=new Launcher(root))Assert(((MenuTheme)Field(restored,"menuTheme")).Name=="Aurora");
+        using(var restored=new Launcher(root))Assert(((Hud)Field(restored,"hud")).Theme.Name=="Aurora");
     }
     [STAThread] static void Main(){
         string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());

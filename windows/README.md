@@ -9,7 +9,7 @@ Send only Celestial.exe. It is a portable Windows Forms app targeting .NET Frame
 5. In **Texture Packs**, preview Eclipse, Solar and Button or import your own pack. With Minecraft closed, enable a single texture pack. When the launcher cannot identify one Bedrock profile, import using **Open in game** and manage Global Resources in Minecraft.
 6. When the Bedrock profile is available the launcher installs the fixed badge pack at launch. Only the Linux edition has a gamertag editor. Bedrock updates may change the supported UI bindings.
 
-Use **Menu Theme** below the K menu or Modules to select one of six palettes. The choice applies immediately and saves separately from HUD color.
+Use **Color Theme** below the K menu or Modules to select one of six palettes. Your choice saves immediately and also colors the HUD and Layout preview.
 
 Open **Visuals** or **K → Modules → Visuals / Camera** to change the [13 visual modules](../README.md#visual-modules). Choices save automatically. Sword pose, hurt color, Low Fire and glint color load on world entry. Native video and camera settings apply on the next game launch. Sword blocking is cosmetic. Both responds to sneaking and Bedrock item use, which some swords do not trigger on right-click.
 

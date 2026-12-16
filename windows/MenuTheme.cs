@@ -18,12 +18,12 @@ sealed class MenuTheme {
 }
 
 partial class Launcher {
-    MenuTheme menuTheme=MenuTheme.All[0];
+    MenuTheme menuTheme=>hud.Theme;
 
     void ThemePicker(int x,int y,Action refresh){
         var bar=Ui.Panel(gameMenu,x,y,350,56,menuTheme);
         bar.Name="themePicker";
-        Ui.Text(bar,"MENU THEME",18,7,100,17,10).ForeColor=menuTheme.Muted;
+        Ui.Text(bar,"COLOR THEME",18,7,100,17,10).ForeColor=menuTheme.Muted;
         var name=Ui.Text(bar,menuTheme.Name,18,23,100,22);
         name.ForeColor=menuTheme.Light;
         int left=122;
@@ -49,7 +49,7 @@ partial class Launcher {
             };
             swatch.Click+=(s,e)=>{
                 if(menuTheme==choice)return;
-                menuTheme=choice;
+                hud.Theme=choice;
                 Save();
                 refresh();
             };

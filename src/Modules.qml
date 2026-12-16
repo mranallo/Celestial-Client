@@ -12,7 +12,7 @@ Item {
     readonly property var groups: ["HUD modules", "Performance", "Input", "Session"]
     readonly property var categories: [1,2,2,2,3,3]
     readonly property int activeCount: names.filter((_,i) => settings.modules & (1 << i)).length
-    width: 498; height: 372
+    width: 498; height: 344
     onVisibleChanged: if (visible) category = 0
 
     component Caption: Text {
@@ -92,7 +92,7 @@ Item {
         }
     }
     Panel {
-        width: 224; height: 372
+        width: 224; height: root.height
         Column {
             x: 1; y: 1; width: parent.width-2
             Rectangle {
@@ -109,18 +109,6 @@ Item {
                     title: modelData; symbol: index; arrow: true
                     selected: root.category === index
                     onClicked: root.category = index
-                }
-            }
-            Rectangle {
-                width: parent.width; height: 28; color: root.colors.surface
-                Caption {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: "HUD color   •   "+["Blue","Ice","Violet"][root.settings.hudTheme]
-                    color: ["#65afff","#2bb5cb","#9d72f1"][root.settings.hudTheme]
-                }
-                MouseArea {
-                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                    onClicked: root.settings.hudTheme=(root.settings.hudTheme+1)%3
                 }
             }
             Row {

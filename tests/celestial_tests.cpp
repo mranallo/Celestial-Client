@@ -234,7 +234,23 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         const auto original=active();
         QVERIFY(Backend::writeChatUi(pack,"Player"));
         QVERIFY(Backend::refreshVisualPack(game,temp.path(),6,{{"block",1},{"fire",1},{"glint",3},{"hurt",2}}));
-        QCOMPARE(QImage(pack+"textures/blocks/fire_0.png").size(),QSize(16,512));
+        const QDir blocks(pack+"textures/blocks");
+        const auto flames=blocks.entryList({"*fire_*.png"},QDir::Files);
+        QCOMPARE(flames.size(),FIRE_COUNT);
+        for(const auto &name:flames){
+            const QImage strip(blocks.filePath(name));
+            QCOMPARE(strip.size(),QSize(16,name.contains("placeholder")?16:512));
+            for(int frame=0;frame<strip.height();frame+=16){
+                int visibleTips=0;
+                for(int x=0;x<16;++x){
+                    QCOMPARE(qAlpha(strip.pixel(x,frame+15)),255);
+                    if(qAlpha(strip.pixel(x,frame+7))==255)++visibleTips;
+                    for(int y=0;y<6;++y)QCOMPARE(qAlpha(strip.pixel(x,frame+y)),0);
+                }
+                // Keep a visible flicker even when the lower half is cropped.
+                QVERIFY(visibleTips>=8);
+            }
+        }
         QCOMPARE(QImage(pack+"textures/misc/enchanted_actor_glint.png").size(),QSize(128,128));
         QVERIFY(QFile::exists(pack+"animations/celestial_guard.animation.json"));
         QFile player(pack+"entity/player.entity.json");
@@ -558,7 +574,8 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         auto settings=menu->property("settings").value<QObject *>();
         auto picker=menu->findChild<QQuickItem *>("themePicker");
         QVERIFY(settings && picker && picker->isVisible());
-        const int originalHud=settings->property("hudTheme").toInt();
+        auto editor=menu->findChild<QQuickItem *>("editor");
+        QVERIFY(editor);
         auto chooseTheme=[&](int index){
             click(picker->mapToScene(QPointF(140+36*index,28)).toPoint());
         };
@@ -572,6 +589,7 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             chooseTheme(i);
             auto colors=themes.at(i).toMap();
             QCOMPARE(settings->property("menuTheme"),colors["name"]);
+            QCOMPARE(editor->property("colors").toMap()["accent"],colors["accent"]);
             QTRY_COMPARE(background(-37),colors["button"].toString());
             QTest::mouseMove(menu,menuCenter+QPoint(0,-37));
             QTRY_COMPARE(background(-37),colors["hover"].toString());
@@ -670,7 +688,6 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QVERIFY(picker->isVisible());
         chooseTheme(2);
         QCOMPARE(settings->property("menuTheme").toString(),QString("Aurora"));
-        QCOMPARE(settings->property("hudTheme").toInt(),originalHud);
         QTRY_COMPARE(background(-116,-60),QString("#123e35"));
         settings->setProperty("modules",31);
         settings->setProperty("positions",QString("{}"));
@@ -698,7 +715,6 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QTest::keyClick(menu,Qt::Key_Escape);
         QCOMPARE(menu->property("page").toInt(),1);
         QCOMPARE(settings->property("menuTheme").toString(),QString("Aurora"));
-        chooseTheme(0);
         click(menuCenter+QPoint(-130,-32)); // Input category
         QTest::qWait(40);
         click(menuCenter+QPoint(90,-116));
@@ -720,6 +736,14 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             return image.pixelColor(QPoint(x,y)*image.devicePixelRatio()).alpha() > 100;
         };
         QTRY_VERIFY(painted(100,110));
+        auto keyColor=[&]{
+            const auto image=overlay->grabWindow();
+            return image.pixelColor(QPoint(92,110)*image.devicePixelRatio()).name();
+        };
+        backend.setProperty("keys",1);
+        QTRY_COMPARE(keyColor(),QString("#43e0b5")); // Aurora W key
+        backend.setProperty("keys",0);
+        QTRY_VERIFY(keyColor()!=QString("#43e0b5"));
         QVERIFY(!painted(50,75));
         emit backend.menuRequested();
         QTRY_VERIFY(menu->isExposed());
@@ -729,6 +753,10 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QTest::keyClick(menu,Qt::Key_Escape);
         click(menuCenter+QPoint(0,21));
         QCOMPARE(menu->property("page").toInt(),2);
+        if(qEnvironmentVariableIsSet("CELESTIAL_LAYOUT_SHOT")){
+            QTest::qWait(100);
+            menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_LAYOUT_SHOT"));
+        }
         settings->setProperty("positions",QString("{}"));
         QTest::mousePress(menu,Qt::LeftButton,Qt::NoModifier,QPoint(60,75));
         QTest::mouseMove(menu,QPoint(300,200));

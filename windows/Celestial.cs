@@ -60,7 +60,7 @@ partial class Hud:Form {
         base.Dispose(disposing);
     }
     public Action<bool> Finish;
-    public Color Accent=Color.FromArgb(57,126,245);
+    public MenuTheme Theme=MenuTheme.All[0];
     readonly Queue<long> left=new Queue<long>(),right=new Queue<long>();
     bool l,r;
     readonly Keys[] codes={Keys.W,Keys.A,Keys.S,Keys.D,Keys.Space};
@@ -98,7 +98,7 @@ partial class Hud:Form {
         get {var cp=base.CreateParams;if(!Editing)cp.ExStyle|=0x08080020;return cp;}
     }
     public void Edit(Rectangle area,int index=-1) {
-        Hide();Editing=true;BackColor=Color.FromArgb(19,25,35);RecreateHandle();
+        Hide();Editing=true;BackColor=Theme.Button;ApplyToolColors();RecreateHandle();
         Bounds=area;SelectTile(index<0?selected:index);PlaceTools();toolbar.Visible=true;Show();Activate();Invalidate();
     }
     public void EndEdit(){
@@ -144,19 +144,20 @@ partial class Hud:Form {
             var box=t.Box(Size);
             if(i==5){
                 var track=Playing?.Invoke() ?? (Editing?Track.For("sweden.ogg"):null);
-                track?.Draw(g,box,Accent,SongProgress?.Invoke()??0);
+                track?.Draw(g,box,Theme,SongProgress?.Invoke()??0);
                 if(Editing)DrawFrame(g,i);
                 continue;
             }
             using(var font=new Font("Segoe UI",Math.Max(7,9*t.Scale/100f),FontStyle.Bold))
-            using(var pen=new Pen(Accent))
-            using(var fill=new SolidBrush(Color.FromArgb(15,20,31)))
-            using(var active=new SolidBrush(Accent)){
+            using(var pen=new Pen(Theme.Accent))
+            using(var pressedPen=new Pen(Theme.Light))
+            using(var fill=new SolidBrush(Theme.Surface))
+            using(var active=new SolidBrush(Theme.Accent)){
                 void Draw(string text,Rectangle rect,bool on=false){
                     rect.Inflate(-2,-2);
                     if(rect.Width<2||rect.Height<2)return;
-                    g.FillRectangle(on?active:fill,rect);g.DrawRectangle(pen,rect);
-                    TextRenderer.DrawText(g,text,font,rect,t.Enabled?Color.White:Color.Gray,
+                    g.FillRectangle(on?active:fill,rect);g.DrawRectangle(on?pressedPen:pen,rect);
+                    TextRenderer.DrawText(g,text,font,rect,!t.Enabled?Theme.Muted:on?Theme.Surface:Theme.Light,
                         TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
                 }
                 if(i==0){
@@ -182,8 +183,6 @@ partial class Launcher:Form {
     readonly Timer timer=new Timer{Interval=16};
     readonly Label status=new Label();
     readonly Color blue=Color.FromArgb(56,123,235);
-    readonly Color[] palette={Color.FromArgb(59,132,252),Color.FromArgb(43,181,203),Color.FromArgb(157,114,241)};
-    int theme;
     IntPtr game,last;
     long since;
     bool k,menu,focusedGame;
@@ -212,7 +211,8 @@ partial class Launcher:Form {
     void Save(){
         try{
             Directory.CreateDirectory(folder);
-            var lines=new List<string>{theme.ToString()};
+            // Reserve the legacy HUD color slot so saved tile positions keep their indices.
+            var lines=new List<string>{"0"};
             foreach(var t in hud.Tiles) lines.Add(t.ToString());
             lines.Add(menuTheme.Name);
             File.WriteAllLines(Config,lines);
@@ -259,13 +259,11 @@ partial class Launcher:Form {
         try{
             if(File.Exists(Config)){
                 var lines=File.ReadAllLines(Config);
-                if(lines.Length>0 && int.TryParse(lines[0],out int index) && index>=0 && index<palette.Length)theme=index;
                 for(int i=0;i<hud.Tiles.Length && i+1<lines.Length;i++)hud.Tiles[i].Load(lines[i+1]);
                 if(lines.Length>hud.Tiles.Length+1)
-                    menuTheme=Array.Find(MenuTheme.All,t=>t.Name==lines[hud.Tiles.Length+1])??MenuTheme.All[0];
+                    hud.Theme=Array.Find(MenuTheme.All,t=>t.Name==lines[hud.Tiles.Length+1])??MenuTheme.All[0];
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}
-        hud.Accent=palette[theme];
         BuildLauncher();
         bool prevDown=true,nextDown=true,upHeld=true,downHeld=true;
         var update=Caption("Checking for updates…",578,9);

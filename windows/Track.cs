@@ -30,25 +30,28 @@ sealed class Track {
         if(catalog.TryGetValue(key,out var track))return track;
         return new Track(key.Replace('_',' '),"Unknown artist",null);
     }
-    public void Draw(Graphics g,Rectangle box,Color accent,float progress){
+    public void Draw(Graphics g,Rectangle box,MenuTheme theme,float progress){
         if(box.Width<40||box.Height<20)return;
         float s=Math.Min(box.Width/278f,box.Height/80f);
         var state=g.Save();
         g.TranslateTransform(box.X,box.Y);g.ScaleTransform(s,s);
-        using(var fill=new SolidBrush(Color.FromArgb(14,20,32)))
+        using(var fill=new SolidBrush(theme.Surface))
+        using(var accent=new SolidBrush(theme.Accent))
         using(var pen=new Pen(accent))
+        using(var light=new SolidBrush(theme.Light))
+        using(var muted=new SolidBrush(theme.Muted))
         using(var header=new Font("Segoe UI",10,FontStyle.Bold,GraphicsUnit.Pixel))
         using(var title=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel))
         using(var artist=new Font("Segoe UI",13,GraphicsUnit.Pixel))
         using(var format=new StringFormat{Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap}){
             g.FillRectangle(fill,0,0,278,80);g.DrawRectangle(pen,0,0,277,79);
             if(cover!=null)g.DrawImage(cover,10,10,60,60);
-            else g.DrawString("♫",title,Brushes.LightBlue,30,28);
-            g.DrawString("♫  NOW PLAYING",header,Brushes.LightSkyBlue,82,9);
+            else g.DrawString("♫",title,light,30,28);
+            g.DrawString("♫  NOW PLAYING",header,light,82,9);
             g.DrawString(Title,title,Brushes.White,new RectangleF(82,26,185,23),format);
-            g.DrawString(Artist,artist,Brushes.LightSteelBlue,new RectangleF(82,47,185,21),format);
-            using(var rail=new SolidBrush(Color.FromArgb(52,71,96)))g.FillRectangle(rail,82,69,184,3);
-            g.FillRectangle(Brushes.LightSkyBlue,82,69,184*progress,3);
+            g.DrawString(Artist,artist,muted,new RectangleF(82,47,185,21),format);
+            using(var rail=new SolidBrush(theme.Line))g.FillRectangle(rail,82,69,184,3);
+            g.FillRectangle(accent,82,69,184*progress,3);
         }
         g.Restore(state);
     }

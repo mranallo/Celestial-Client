@@ -5,7 +5,7 @@ Item {
     required property var settings
     property var track: null
     property real progress: 0
-    readonly property color accent: ["#397ff5","#2bb5cb","#9d72f1"][settings.hudTheme ?? 0]
+    required property var colors
     property bool editing: false
     property int selected: 0
     readonly property var positions: JSON.parse(settings.positions)
@@ -27,10 +27,11 @@ Item {
         required property string label
         property int bit: 0
         height: 34; width: 172; radius: 5
-        color: (backend.keys & bit) ? hud.accent : "#e60d111b"
-        border.color: (backend.keys & bit) ? "#bcdcff" : hud.settings.hudTheme ? hud.accent : "#405778"
+        readonly property bool pressed: (backend.keys & bit) !== 0
+        color: pressed ? hud.colors.accent : Qt.alpha(hud.colors.surface, 0.9)
+        border.color: pressed ? hud.colors.light : hud.colors.accent
         Text {
-            anchors.centerIn: parent; color: "#f1f5ff"
+            anchors.centerIn: parent; color: tile.pressed ? hud.colors.surface : hud.colors.light
             font.bold: true; font.pixelSize: 12; text: tile.label
         }
     }
@@ -61,7 +62,7 @@ Item {
                 anchors.fill: parent; anchors.margins: -2
                 radius: 6; color: "transparent"
                 border.width: block.chosen ? 2 : 1
-                border.color: block.chosen ? "#65b3ff" : "#8596ab"
+                border.color: block.chosen ? hud.colors.light : hud.colors.muted
             }
             MouseArea {
                 id: drag
@@ -93,7 +94,7 @@ Item {
         id: nowPlaying
         Rectangle {
             width: 278; height: 80; radius: 11
-            color: "#f20e1420"; border.color: hud.settings.hudTheme ? hud.accent : "#42638e"
+            color: Qt.alpha(hud.colors.surface, 0.95); border.color: hud.colors.accent
             Image {
                 x: 10; y: 10; width: 60; height: 60
                 source: hud.track?.cover ?? "qrc:/covers/alpha.jpg"
@@ -101,7 +102,7 @@ Item {
             }
             Text {
                 x: 82; y: 10; text: "♫  NOW PLAYING"; font.bold: true
-                font.pixelSize: 10; font.letterSpacing: 1.3; color: "#80b8ff"
+                font.pixelSize: 10; font.letterSpacing: 1.3; color: hud.colors.light
             }
             Text {
                 x: 82; y: 29; width: 184; elide: Text.ElideRight
@@ -109,11 +110,11 @@ Item {
             }
             Text {
                 x: 82; y: 48; width: 184; elide: Text.ElideRight
-                text: hud.track?.artist ?? "C418"; color: "#aabbd3"; font.pixelSize: 13
+                text: hud.track?.artist ?? "C418"; color: hud.colors.muted; font.pixelSize: 13
             }
             Rectangle {
-                x: 82; y: 69; width: 184; height: 3; radius: 2; color: "#344760"
-                Rectangle { width: parent.width*hud.progress; height: 3; radius: 2; color: "#60a7ff" }
+                x: 82; y: 69; width: 184; height: 3; radius: 2; color: hud.colors.line
+                Rectangle { width: parent.width*hud.progress; height: 3; radius: 2; color: hud.colors.accent }
             }
         }
     }

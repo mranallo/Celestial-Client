@@ -8,7 +8,7 @@ partial class Hud {
         new Tile("Peak left CPS",244),new Tile("Session timer",283),new Tile("FPS Display",60),
         new Tile("Now Playing",0)};
     public static readonly int[] Order={4,0,1,2,3,5};
-    readonly Panel toolbar=new Panel{Size=new Size(518,92),BackColor=Color.FromArgb(16,20,28),Visible=false};
+    readonly Panel toolbar=new Panel{Size=new Size(518,92),Visible=false};
     int selected=4;
     bool topEdge;
     Button selection,edge;
@@ -22,6 +22,13 @@ partial class Hud {
     void PlaceTools(){
         toolbar.Location=new Point((Width-toolbar.Width)/2,topEdge?14:Height-toolbar.Height-14);
         edge.Text=topEdge?"↓":"↑";
+    }
+    void ApplyToolColors(){
+        toolbar.BackColor=Theme.Surface;
+        foreach(Control control in toolbar.Controls){
+            if(control is Button button)Ui.StyleButton(button,Theme);
+            else control.ForeColor=control==scale?Theme.Light:Theme.Muted;
+        }
     }
     void InitTools(){
         Controls.Add(toolbar);
@@ -44,9 +51,9 @@ partial class Hud {
     }
     void DrawFrame(Graphics g,int index){
         var box=Tiles[index].Box(Size);
-        using(var pen=new Pen(index==selected?Color.FromArgb(101,179,255):Color.FromArgb(133,150,171),index==selected?2:1))
+        using(var pen=new Pen(index==selected?Theme.Light:Theme.Muted,index==selected?2:1))
             g.DrawRectangle(pen,Rectangle.Inflate(box,1,1));
-        if(!Tiles[index].Enabled)using(var dim=new SolidBrush(Color.FromArgb(125,12,16,25)))g.FillRectangle(dim,box);
+        if(!Tiles[index].Enabled)using(var dim=new SolidBrush(Color.FromArgb(125,Theme.Surface)))g.FillRectangle(dim,box);
     }
     public void ResetSession(){
         Pause();clock.Reset();peak=0;Meter.Dispose();

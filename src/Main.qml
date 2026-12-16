@@ -23,7 +23,6 @@ ApplicationWindow {
     Settings {
         id: prefs
         property string updateFeed: "https://github.com/mranallo/Celestial-Client/releases/latest/download"
-        property int hudTheme: 0
         property string menuTheme: "Orbit"
         property int modules: 63
         property string effects: "{}"
@@ -87,7 +86,7 @@ ApplicationWindow {
         height: Screen.height
         visible: (backend.gameFocused || backend.active) && !menu.visible
         Component.onCompleted: backend.configure(overlay, false)
-        Hud { visible: backend.active; anchors.fill: parent; settings: prefs; track: menu.track; progress: menu.progress }
+        Hud { colors: win.menuColors; visible: backend.active; anchors.fill: parent; settings: prefs; track: menu.track; progress: menu.progress }
         Image {
             objectName: "celestialWatermark"
             source: "qrc:/celestial.svg"

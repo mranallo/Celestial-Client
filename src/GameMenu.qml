@@ -157,7 +157,7 @@ Window {
             property string preview: ""
             onVisibleChanged: preview = ""
             Label {
-                x: 18; y: 10; text: "MENU THEME"; font.pixelSize: 10
+                x: 18; y: 10; text: "COLOR THEME"; font.pixelSize: 10
                 font.letterSpacing: 1.2; color: menu.colors.muted
             }
             Label { x: 18; y: 25; text: picker.preview || menu.colors.name; color: menu.colors.light }
@@ -235,7 +235,7 @@ Window {
             }
         }
         Hud {
-            id: editor; track: menu.track; progress: menu.progress; objectName: "editor"
+            id: editor; colors: menu.colors; track: menu.track; progress: menu.progress; objectName: "editor"
             anchors.fill: parent; settings: menu.settings
             visible: menu.page === 2; editing: true
         }
@@ -251,7 +251,7 @@ Window {
             Label {
                 y: 12; anchors.horizontalCenter: parent.horizontalCenter
                 text: "Drag to move   •   Scroll to resize   •   Dimmed modules are off"
-                font.pixelSize: 12; color: "#a9bbd4"
+                font.pixelSize: 12; color: menu.colors.muted
             }
             Row {
                 x: 12; y: 39; spacing: 6
