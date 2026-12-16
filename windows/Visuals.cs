@@ -43,7 +43,8 @@ sealed class Visuals {
         }catch(ArgumentException){}catch(IOException){}catch(InvalidOperationException){}
     }
     public int this[string id]=>choices.TryGetValue(id,out int value)?value:0;
-    public bool NeedsPack=>this["fire"]+this["block"]+this["hurt"]+this["glint"]>0;
+    public bool CustomCrosshair;
+    public bool NeedsPack=>CustomCrosshair || this["fire"]+this["block"]+this["hurt"]+this["glint"]>0;
     static void Write(string path,string content){
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -97,6 +98,10 @@ sealed class Visuals {
     public void Pack(ZipArchive zip,Dictionary<string,string> controllers){
         void Add(string name,byte[] bytes){
             using(var output=zip.CreateEntry(name).Open())output.Write(bytes,0,bytes.Length);
+        }
+        if(CustomCrosshair){
+            Add("ui/hud_crosshair_overlay.json",Resource("hud_crosshair_overlay.json"));
+            Add("textures/ui/cross_hair.png",Resource("transparent.png"));
         }
         if(this["fire"]>0)
             foreach(var file in new[]{"fire_0","fire_1","fire_0_placeholder","fire_1_placeholder","soul_fire_0","soul_fire_1"})

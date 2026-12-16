@@ -56,6 +56,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool gameFocused MEMBER gameFocused NOTIFY changed)
     Q_PROPERTY(bool active MEMBER active NOTIFY changed)
     Q_PROPERTY(bool monitoring READ monitoring NOTIFY changed)
+    Q_PROPERTY(QVariantList crosshairs READ crosshairs CONSTANT)
     Q_PROPERTY(bool ready READ ready CONSTANT)
 public:
     Backend();
@@ -66,10 +67,12 @@ public:
     bool monitoring() const { return timer.isActive(); }
     bool ready() const { return !program.isEmpty(); }
     Q_INVOKABLE QString gameVersion() const;
+    Q_INVOKABLE int memoryUsage() const;
     Q_INVOKABLE QVariantMap musicLibrary() const;
     Q_INVOKABLE QVariantMap folderTracks(const QUrl &folder) const;
     Q_INVOKABLE QVariantMap trackCatalog() const;
     Q_INVOKABLE QVariantMap importedTracks() const;
+    Q_INVOKABLE QVariantMap importedCovers() const;
     Q_INVOKABLE QStringList importMusic(const QList<QUrl> &urls) const;
     Q_INVOKABLE QVariantList packPreview(const QString &id) const;
     Q_INVOKABLE QVariantList texturePacks() const;
@@ -79,7 +82,9 @@ public:
     Q_INVOKABLE QString importTexturePack(const QUrl &url);
     Q_INVOKABLE QString toggleTexturePack(const QString &id, bool enable);
     Q_INVOKABLE void openTextureFolder();
-    Q_INVOKABLE void launch(int cape, const QString &names, const QString &effects);
+    Q_INVOKABLE void launch(int cape, const QString &names, const QString &effects, bool customCrosshair);
+    QVariantList crosshairs() const;
+    Q_INVOKABLE bool setCustomCrosshair(bool enabled);
     Q_INVOKABLE QVariantList menuThemes() const;
     Q_INVOKABLE QVariantList visualModules() const;
     Q_INVOKABLE QString textureFeedback(const QString &id,int choice) const;

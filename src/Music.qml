@@ -8,16 +8,18 @@ Rectangle {
     required property var settings
     signal back()
     property var library: ({})
+    property var localCovers: ({})
     property var queue: []
     property int current: -1
     readonly property var catalog: backend.trackCatalog()
     readonly property var track: playing && current>=0 && current<queue.length ? info(queue[current]) : null
     function info(id) {
         if(id.startsWith("@local/")){
-            const name=id.slice(7).replace(/\.[^.]+$/,"").replace(/_/g," ")
+            const key=id.replace(/\.[^.]+$/,"")
+            const name=key.slice(7).replace(/_/g," ")
             const split=name.indexOf(" - ")
             return {title: split>0?name.slice(split+3):name,
-                    artist: split>0?name.slice(0,split):"Local music", cover:"qrc:/celestial.svg"}
+                    artist: split>0?name.slice(0,split):"Local music", cover:localCovers[key] || "qrc:/celestial.svg"}
         }
         const key=id.split("/").pop().replace(/\.ogg$/i,"").toLowerCase()
         return catalog[key] || {title: key.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()),
@@ -46,6 +48,7 @@ Rectangle {
     function title(id) { return info(id).title }
     function reloadLibrary() {
         const custom=settings.musicFolder.toString() ? backend.folderTracks(settings.musicFolder) : ({})
+        localCovers=backend.importedCovers()
         library=Object.assign({},backend.musicLibrary(),custom,backend.importedTracks())
     }
     onVisibleChanged: {
@@ -94,6 +97,7 @@ Rectangle {
     function importFiles(files) {
         const ids=backend.importMusic(files)
         if(!ids.length){problem="Could not import audio. Choose MP3, OGG, WAV or FLAC files.";return}
+        localCovers=backend.importedCovers()
         library=Object.assign({},library,backend.importedTracks())
         const items=queue.slice()
         for(const id of ids)if(!items.includes(id))items.push(id)

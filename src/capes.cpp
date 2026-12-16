@@ -249,6 +249,13 @@ bool Backend::selectCape(int design) {
     return out.commit();
 }
 
+bool Backend::setCustomCrosshair(bool enabled) {
+    const auto base=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/mcpelauncher/games/com.mojang";
+    const auto folder=Visuals::folder(base,"resource_packs","CelestialCapes",packId,false);
+    if(folder.isEmpty() || !QFileInfo::exists(folder+"/manifest.json"))return false;
+    return Visuals::setCrosshair(folder,enabled);
+}
+
 bool Backend::applyCape(const QString &game, const QString &data, int design,const QJsonObject &effects) {
     if (design<0 || design>6) return false;
     const QString base=data+"/games/com.mojang/";

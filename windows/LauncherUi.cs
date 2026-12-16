@@ -8,7 +8,7 @@ partial class Launcher {
         ClientSize=new Size(520,624);
         Ui.Logo(this,28,22,33);
         Ui.Text(this,"Celestial Client",74,22,174,34,19);
-        visuals=new Visuals(folder);
+        visuals=new Visuals(folder){CustomCrosshair=hud.Tiles[6].Enabled};
         Ui.Button(this,"Visuals",264,22,88,34,()=>VisualMenu(0));
         Ui.Button(this,"Cosmetics",360,22,132,34,Wardrobe);
         var banner=Ui.Panel(this,28,76,464,155);
@@ -20,23 +20,24 @@ partial class Launcher {
         attach=Ui.Button(banner,"Attach HUD",182,93,120,42,()=>SetAttached(!attached));
         var library=Ui.Panel(this,28,251,464,290);
         library.BackColor=Color.FromArgb(21,24,30);
-        var rows=new Panel{BackColor=library.BackColor};
+        var rows=new Panel{BackColor=library.BackColor,AutoScroll=true};
         rows.SetBounds(22,54,420,228);library.Controls.Add(rows);
         int y=0;
         foreach(int i in Hud.Order){
             var tile=hud.Tiles[i];
-            var b=Ui.Button(rows,tile.Title,0,y,420,38,()=>Toggle(i));y+=38;
+            var b=Ui.Button(rows,tile.Title,0,y,rows.Width-SystemInformation.VerticalScrollBarWidth-4,38,()=>Toggle(i));y+=38;
+            if(i==6)launcherStyle=StylePicker(b,b.Width-164,4);
             switches[i]=b;b.TextAlign=ContentAlignment.MiddleLeft;
             b.FlatAppearance.BorderSize=0;b.BackColor=library.BackColor;
             b.Font=new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel);
             b.FlatAppearance.MouseOverBackColor=Color.FromArgb(29,37,50);
             b.Paint+=(s,e)=>{
                 var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-                using(var divider=new Pen(Color.FromArgb(37,42,52)))g.DrawLine(divider,0,0,420,0);
+                using(var divider=new Pen(Color.FromArgb(37,42,52)))g.DrawLine(divider,0,0,b.Width,0);
                 using(var fill=new SolidBrush(tile.Enabled?Ui.Blue:Color.FromArgb(57,65,79))){
-                    g.FillRectangle(fill,392,9,17,21);
-                    g.FillEllipse(fill,382,9,21,21);g.FillEllipse(fill,399,9,21,21);
-                    g.FillEllipse(Brushes.White,tile.Enabled?402:385,12,15,15);
+                    g.FillRectangle(fill,b.Width-28,9,17,21);
+                    g.FillEllipse(fill,b.Width-38,9,21,21);g.FillEllipse(fill,b.Width-21,9,21,21);
+                    g.FillEllipse(Brushes.White,b.Width-(tile.Enabled?18:35),12,15,15);
                 }
             };
         }

@@ -22,7 +22,7 @@ partial class Launcher {
         if(!visuals.Options(packs.Settings))status.Text="Some visual settings are unavailable in this Bedrock profile.";
         // Keep a development pack active even with all effects off, so the
         // first toggle can be picked up without changing the active list.
-        if(capePending || visuals.NeedsPack || !packs.Active(Capes.Id)){
+        if(capePending || visuals.NeedsPack || packs.CrosshairHidden || !packs.Active(Capes.Id)){
             string file=Capes.Build(folder,cape,visuals);
             if(file==null){
                 using(var picker=new FolderBrowserDialog{Description="Choose Minecraft for Windows' Content or data folder to load visual modules and capes.",ShowNewFolderButton=false}){

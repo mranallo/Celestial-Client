@@ -46,6 +46,24 @@ QString folder(const QString &base,const QString &kind,const QString &name,const
 }
 }
 
+QVariantList Backend::crosshairs() const {
+    static const auto styles=QJsonDocument::fromJson(resource("crosshairs.json")).array().toVariantList();
+    return styles;
+}
+
+bool Visuals::setCrosshair(const QString &folder,bool enabled){
+    if(folder.isEmpty())return false;
+    auto apply=[&](const QString &relative,const QString &asset){
+        const auto path=folder+"/"+relative;
+        if(enabled)return writeFile(path,resource(asset));
+        return !QFile::exists(path) || QFile::remove(path);
+    };
+    // The cursor renderer lives on a separate screen in current Bedrock builds.
+    const bool ui=apply("ui/hud_crosshair_overlay.json","hud_crosshair_overlay.json");
+    const bool texture=apply("textures/ui/cross_hair.png","transparent.png");
+    return ui && texture;
+}
+
 QVariantList Backend::menuThemes() const {
     auto themes=QJsonDocument::fromJson(resource("themes.json")).array().toVariantList();
     QFile logo(":/celestial.svg");

@@ -1,0 +1,5 @@
+{
+  "namespace": "hud_crosshair",
+  "cursor_renderer": { "visible": false },
+  "hud_crosshair_screen/cursor": { "ignored": true }
+}

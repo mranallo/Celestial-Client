@@ -91,7 +91,7 @@ QString Backend::gameVersion() const {
     return QFileInfo(gameDirectory(QDir(data + "/mcpelauncher/versions"))).fileName();
 }
 
-void Backend::launch(int cape, const QString &names, const QString &effects) {
+void Backend::launch(int cape, const QString &names, const QString &effects, bool customCrosshair) {
     if (!ready()) {
         status = "Install Minecraft Bedrock Launcher or set CELESTIAL_LAUNCHER to its executable and restart.";
         emit changed();
@@ -107,6 +107,7 @@ void Backend::launch(int cape, const QString &names, const QString &effects) {
     const auto selected=QJsonDocument::fromJson(effects.toUtf8()).object();
     const bool optionsOk=applyOptions(data+"/games/com.mojang",selected);
     const bool capeOk = applyCape(game,data,cape,selected);
+    const bool crosshairOk = capeOk && setCustomCrosshair(customCrosshair);
     const bool chatOk = capeOk && writeChatUi(data+"/games/com.mojang/development_resource_packs/CelestialCapes",names);
     QProcess p;
     auto root=QCoreApplication::applicationDirPath();
@@ -140,9 +141,21 @@ void Backend::launch(int cape, const QString &names, const QString &effects) {
         monitor(true);
         if (!optionsOk) { status="Could not apply camera settings. Check Bedrock options."; emit changed(); }
         else if (!live) { status = "Could not update cape or visual effects. Check Global Resources."; emit changed(); }
+        else if (!crosshairOk) { status="Could not update the Bedrock crosshair."; emit changed(); }
         else if (!chatOk) { status = "Could not save chat badge settings."; emit changed(); }
     }
     else { status = p.errorString(); emit changed(); }
+}
+int Backend::memoryUsage() const {
+    QFile file("/proc/meminfo");
+    if (!file.open(QIODevice::ReadOnly)) return -1;
+    qint64 total=0, available=-1;
+    for (const auto &line : file.readAll().split('\n')) {
+        if (line.startsWith("MemTotal:")) total=line.simplified().split(' ').value(1).toLongLong();
+        if (line.startsWith("MemAvailable:")) available=line.simplified().split(' ').value(1).toLongLong();
+    }
+    if (total<=0 || available<0 || available>total) return -1;
+    return qRound(100.0*(total-available)/total);
 }
 void Backend::monitor(bool on) {
     emit gameClosed();
@@ -278,6 +291,8 @@ void Backend::sample() {
         XQueryPointer(d,w,&root,&child,&x,&y,&a,&b,&buttons);
         if (buttons & Button1Mask) mask |= 32;
         if (buttons & Button3Mask) mask |= 64;
+        if (down(XK_Control_L) || down(XK_Control_R)) mask |= 128;
+        if (down(XK_Shift_L) || down(XK_Shift_R)) mask |= 256;
         left=l.sample(now,(mask & ~keys) & 32);
         right=r.sample(now,(mask & ~keys) & 64);
         peak=std::max(peak,left);

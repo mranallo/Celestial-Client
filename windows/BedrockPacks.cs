@@ -108,6 +108,7 @@ sealed class BedrockPacks {
         }
     }
     string VisualFolder=>Path.Combine(GameData,"development_resource_packs","Celestial-"+Capes.Id);
+    public bool CrosshairHidden=>File.Exists(Path.Combine(VisualFolder,"ui","hud_crosshair_overlay.json"));
     public bool RefreshVisuals(string file){
         if(file==null || !Directory.Exists(VisualFolder) || !Active(Capes.Id))return false;
         using(var f=File.OpenRead(file))

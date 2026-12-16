@@ -11,9 +11,13 @@ Send only Celestial.exe. It is a portable Windows Forms app targeting .NET Frame
 
 Use **Color Theme** below the K menu or Modules to select one of six palettes. Your choice saves immediately and also colors the HUD and Layout preview.
 
+Choose **K → Modules → Next** or scroll the launcher list to enable the [six optional HUD modules](../README.md#optional-hud-modules). Crosshair, Local clock, System RAM, Ctrl / Shift, Left CPS graph and FPS graph all start off.
+
+Click the preview next to **Crosshair** to cycle through Split, Dot, Plus, Ring, Box and T. The toggle hides or restores Bedrock's crosshair through the existing visual pack. If Bedrock keeps the old crosshair, rejoin the world or launch the game through Celestial again.
+
 Open **Visuals** or **K → Modules → Visuals / Camera** to change the [13 visual modules](../README.md#visual-modules). Choices save automatically. Sword pose, hurt color, Low Fire and glint color load on world entry. Native video and camera settings apply on the next game launch. Sword blocking is cosmetic. Both responds to sneaking and Bedrock item use, which some swords do not trigger on right-click.
 
-The HUD uses foreground process and hidden cursor checks to approximate gameplay. Fullscreen presentation and cursor behavior require verification on Windows. Try windowed mode if the HUD is hidden. Input checks cover movement, space, mouse buttons and the menu key during gameplay. The app stores module layout and color under %LOCALAPPDATA%\\CelestialClient. A replacement executable can reuse those preferences.
+The HUD uses foreground process and hidden cursor checks to approximate gameplay. Fullscreen presentation and cursor behavior require verification on Windows. Try windowed mode if the HUD is hidden. Input checks cover movement, space, Ctrl, Shift, mouse buttons and the menu key during gameplay. The app stores module layout and color under %LOCALAPPDATA%\\CelestialClient. A replacement executable can reuse those preferences.
 
 ## Build on Linux
 

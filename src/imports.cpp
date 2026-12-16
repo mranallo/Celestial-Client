@@ -2,6 +2,7 @@
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QStandardPaths>
 
 namespace {
@@ -26,6 +27,17 @@ QVariantMap Backend::importedTracks() const {
             tracks.insert(trackId(file.fileName()),QUrl::fromLocalFile(file.absoluteFilePath()));
     }
     return tracks;
+}
+
+QVariantMap Backend::importedCovers() const {
+    QVariantMap covers;
+    const auto files=musicDir().entryInfoList({"*.jpg","*.jpeg","*.png"},QDir::Files|QDir::Readable|QDir::NoSymLinks);
+    for(const auto &file:files){
+        QImageReader image(file.absoluteFilePath());
+        if(image.canRead())
+            covers.insert(trackId(file.completeBaseName()),QUrl::fromLocalFile(file.absoluteFilePath()));
+    }
+    return covers;
 }
 
 QStringList Backend::importMusic(const QList<QUrl> &urls) const {

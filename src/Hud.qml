@@ -9,7 +9,9 @@ Item {
     property bool editing: false
     property int selected: 0
     readonly property var positions: JSON.parse(settings.positions)
-    readonly property var defaults: [60, 99, 205, 244, 283]
+    readonly property var defaults: [60, 99, 205, 244, 283, 0, 0, 64, 103, 322, 142, 209]
+    readonly property var widgets: [fps, movement, clicks, peak, clock, nowPlaying,
+                                    crosshair, localClock, ram, modifiers, cpsGraph, fpsGraph]
     readonly property real selectedScale: positions[selected]?.zoom ?? 1
 
     function update(index, entry) {
@@ -36,7 +38,7 @@ Item {
         }
     }
     Repeater {
-        model: 6
+        model: hud.widgets.length
         delegate: Item {
             id: block
             required property int index
@@ -47,15 +49,17 @@ Item {
             visible: hud.editing || (shown && (index !== 5 || !!hud.track))
             opacity: shown ? 1 : 0.52
             z: chosen ? 1 : 0
-            width: index === 5 ? 278 : 172; height: index === 5 ? 80 : index === 1 ? 101 : 34
+            width: widget.width; height: widget.height
             transformOrigin: Item.TopLeft
             scale: entry.zoom ?? 1
             readonly property real dx: Math.max(0,hud.width-width*scale)
             readonly property real dy: Math.max(0,hud.height-height*scale)
-            x: Math.round(entry.x === undefined ? (index===5 ? Math.max(0,dx-24) : Math.min(24,dx)) : entry.x*dx)
-            y: Math.round(entry.y === undefined ? (index===5 ? Math.max(0,dy-24) : Math.min(hud.defaults[index],dy)) : entry.y*dy)
+            readonly property bool onRight: index === 5 || index === 7 || index === 8 || index >= 10
+            x: Math.round(entry.x !== undefined ? entry.x*dx : index===6 ? dx/2 : onRight ? Math.max(0,dx-24) : Math.min(24,dx))
+            y: Math.round(entry.y !== undefined ? entry.y*dy : index===6 ? dy/2 : index===5 ? Math.max(0,dy-24) : Math.min(hud.defaults[index],dy))
             Loader {
-                sourceComponent: [fps, movement, clicks, peak, clock, nowPlaying][block.index]
+                id: widget
+                sourceComponent: hud.widgets[block.index]
             }
             Rectangle {
                 visible: hud.editing
@@ -146,4 +150,79 @@ Item {
         id: clock
         Tile { label: "SESSION    "+Math.floor(backend.seconds/60)+":"+String(backend.seconds%60).padStart(2,"0") }
     }
+    Component {
+        id: crosshair
+        Crosshair {
+            styleIndex: hud.settings.crosshairStyle
+            ink: backend.keys & 96 ? hud.colors.light : hud.colors.accent
+        }
+    }
+    Component {
+        id: localClock
+        Tile {
+            id: timeTile
+            label: ""
+            Timer {
+                interval: 1000; repeat: true; triggeredOnStart: true; running: timeTile.visible
+                onTriggered: timeTile.label = "LOCAL    "+Qt.formatTime(new Date(),"HH:mm:ss")
+            }
+        }
+    }
+    Component {
+        id: ram
+        Tile {
+            id: memory
+            property int percent: -1
+            label: "SYSTEM RAM    "+(percent < 0 ? "—" : percent+"%")
+            Timer {
+                interval: 1000; repeat: true; triggeredOnStart: true; running: memory.visible
+                onTriggered: memory.percent = backend.memoryUsage()
+            }
+            Rectangle {
+                x: 10; y: 27; width: 152; height: 2; color: hud.colors.line
+                Rectangle { width: parent.width*Math.max(0,memory.percent)/100; height: 2; color: hud.colors.accent }
+            }
+        }
+    }
+    Component {
+        id: modifiers
+        Row {
+            spacing: 4
+            Tile { width: 84; bit: 128; label: "CTRL" }
+            Tile { width: 84; bit: 256; label: "SHIFT" }
+        }
+    }
+    component Graph: Rectangle {
+        id: graph
+        required property string title
+        required property int reading
+        property var samples: []
+        readonly property int maximum: Math.max(1, ...samples)
+        width: 172; height: 62; radius: 5
+        color: Qt.alpha(hud.colors.surface, 0.9); border.color: hud.colors.accent
+        onVisibleChanged: if (!visible) samples = []
+        Timer {
+            interval: 250; repeat: true; running: graph.visible && !hud.editing
+            onTriggered: graph.samples = graph.samples.slice(-31).concat(graph.reading)
+        }
+        Text { x: 8; y: 6; text: graph.title; color: hud.colors.muted; font.bold: true; font.pixelSize: 11 }
+        Text {
+            anchors.right: parent.right; anchors.rightMargin: 8; y: 5
+            text: graph.reading < 0 ? "—" : graph.reading
+            color: hud.colors.light; font.bold: true; font.pixelSize: 13
+        }
+        Rectangle { x: 7; y: 54; width: 158; height: 1; color: hud.colors.line }
+        Repeater {
+            model: 32
+            delegate: Rectangle {
+                required property int index
+                readonly property int value: graph.samples[graph.samples.length-32+index] ?? -1
+                x: 7+index*5; y: 55-height; width: 3
+                height: value < 0 ? 0 : Math.max(1,Math.round(30*value/graph.maximum))
+                color: index === 31 ? hud.colors.light : hud.colors.accent
+            }
+        }
+    }
+    Component { id: cpsGraph; Graph { title: "LEFT CPS"; reading: backend.left } }
+    Component { id: fpsGraph; Graph { title: "FPS"; reading: backend.fps } }
 }

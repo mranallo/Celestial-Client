@@ -44,10 +44,16 @@ ApplicationWindow {
         property string playlistNames: '["My playlist","Playlist 2","Playlist 3"]'
         property string playlist2: "[]"
         property string playlist3: "[]"
+        property int crosshairStyle: 0
+        function toggleModule(index) {
+            modules ^= 1 << index
+            if (index === 6) backend.setCustomCrosshair(!!(modules & 64))
+        }
     }
     readonly property var themes: backend.menuThemes()
     readonly property var menuColors: themes.find(t => t.name === prefs.menuTheme) || themes[0]
-    readonly property var names: ["FPS Display","Keystrokes","Left & right CPS","Peak left CPS","Session timer","Now Playing"]
+    readonly property var names: ["FPS Display","Keystrokes","Left & right CPS","Peak left CPS","Session timer","Now Playing",
+                                  "Crosshair","Local clock","System RAM","Ctrl / Shift","Left CPS graph","FPS graph"]
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+Return"; onActivated: win.play() }
     property string updateStatus: "Checking for updates…"
@@ -60,7 +66,7 @@ ApplicationWindow {
     function play() {
         if (!backend.ready) { Qt.openUrlExternally("https://mcpelauncher.readthedocs.io/en/latest/getting_started/index.html"); return }
         prefs.sync()
-        backend.launch(prefs.cape,prefs.chatNames,prefs.effects)
+        backend.launch(prefs.cape,prefs.chatNames,prefs.effects,!!(prefs.modules & 64))
     }
     component Txt: Text {
         color: "#f1f5ff"; font.pixelSize: 14; font.family: "Inter"
@@ -263,25 +269,30 @@ ApplicationWindow {
                 }
                 Small { id: packHint; y: 195; width: parent.width; wrapMode: Text.WordWrap; color: "#93bfff" }
             }
-            Column {
+            ListView {
+                id: moduleList
                 visible: !libraryPanel.packs
-                x: 22; y: 54
-                Repeater {
-                    model: win.names
-                    delegate: Item {
-                        id: moduleRow
-                        required property int index
-                        required property string modelData
-                        property bool checked: !!(prefs.modules & (1<<index))
-                        width: 420; height: 38
-                        Rectangle { width: parent.width; height: 1; color:"#252a34" }
-                        Txt { y: 10; text: moduleRow.modelData }
-                        Rectangle {
-                            x: 382; y: 9; width: 38; height: 21; radius: 11
-                            color: moduleRow.checked ? "#397fef" : "#39414f"
-                            Rectangle { x: moduleRow.checked ? 20 : 3; y: 3; width: 15; height: 15; radius: 8; color:"white" }
-                        }
-                        MouseArea { anchors.fill: parent; cursorShape:Qt.PointingHandCursor; onClicked: prefs.modules ^= 1<<moduleRow.index }
+                x: 22; y: 54; width: 420; height: 228; clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOn }
+                model: win.names
+                delegate: Item {
+                    id: moduleRow
+                    required property int index
+                    required property string modelData
+                    property bool checked: !!(prefs.modules & (1<<index))
+                    width: moduleList.width-18; height: 38
+                    Rectangle { width: parent.width; height: 1; color:"#252a34" }
+                    Txt { y: 10; text: moduleRow.modelData }
+                    Rectangle {
+                        anchors.right: parent.right; y: 9; width: 38; height: 21; radius: 11
+                        color: moduleRow.checked ? "#397fef" : "#39414f"
+                        Rectangle { x: moduleRow.checked ? 20 : 3; y: 3; width: 15; height: 15; radius: 8; color:"white" }
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape:Qt.PointingHandCursor; onClicked: prefs.toggleModule(moduleRow.index) }
+                    Loader {
+                        active: moduleRow.index === 6; x: parent.width-154; y: 4
+                        sourceComponent: CrosshairPicker { colors: win.menuColors; settings: prefs }
                     }
                 }
             }

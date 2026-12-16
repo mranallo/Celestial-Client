@@ -233,6 +233,17 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QVERIFY(!QFile::exists(old));
         const auto original=active();
         QVERIFY(Backend::writeChatUi(pack,"Player"));
+        QVERIFY(Visuals::setCrosshair(pack,true));
+        QFile cursor(pack+"ui/hud_crosshair_overlay.json");
+        QVERIFY(cursor.open(QIODevice::ReadOnly));
+        const auto ui=QJsonDocument::fromJson(cursor.readAll()).object();
+        QCOMPARE(ui["namespace"].toString(),QString("hud_crosshair"));
+        QCOMPARE(ui["cursor_renderer"].toObject()["visible"],QJsonValue(false));
+        cursor.close();
+        const QString cursorTexture=pack+"textures/ui/cross_hair.png";
+        QImage blank(cursorTexture);
+        QCOMPARE(blank.size(),QSize(16,16));
+        for(int i=0;i<256;++i)QCOMPARE(qAlpha(blank.pixel(i%16,i/16)),0);
         QVERIFY(Backend::refreshVisualPack(game,temp.path(),6,{{"block",1},{"fire",1},{"glint",3},{"hurt",2}}));
         const QDir blocks(pack+"textures/blocks");
         const auto flames=blocks.entryList({"*fire_*.png"},QDir::Files);
@@ -266,6 +277,9 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         controller.close();
         QVERIFY(Backend::refreshVisualPack(game,temp.path(),0,{}));
         QCOMPARE(active(),original);
+        QVERIFY(cursor.exists() && QFile::exists(cursorTexture));
+        QVERIFY(Visuals::setCrosshair(pack,false));
+        QVERIFY(!cursor.exists() && !QFile::exists(cursorTexture));
         QVERIFY(QFile::exists(pack+"ui/chat_screen.json"));
         QVERIFY(!controller.exists());
         QVERIFY(player.open(QIODevice::ReadOnly));
@@ -526,9 +540,14 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             const auto path=backend.importedTracks().value("@local/"+filename).toUrl().toLocalFile();
             auto removeSong=qScopeGuard([&]{QFile::remove(path);});
             QVERIFY(QFileInfo::exists(path));
+            QCOMPARE(evalMusic("info(queue[0]).cover").toString(),QString("qrc:/celestial.svg"));
+            const auto art=QFileInfo(path).dir().filePath(QFileInfo(path).completeBaseName()+".jpg");
+            QVERIFY(QFile::copy(":/covers/alpha.jpg",art));
+            auto removeArt=qScopeGuard([&]{QFile::remove(art);});
             evalMusic("reloadLibrary();loadQueue();play(0)");
             QTRY_VERIFY(music->property("playing").toBool());
             QCOMPARE(evalMusic("track.title").toString(),QString("Night Sky"));
+            QCOMPARE(evalMusic("track.cover").toUrl(),QUrl::fromLocalFile(art));
             if(qEnvironmentVariableIsSet("CELESTIAL_MUSIC_SHOT")){
                 QTest::qWait(100);
                 menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_MUSIC_SHOT"));
@@ -739,6 +758,26 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QTest::qWait(60);
         if (qEnvironmentVariableIsSet("CELESTIAL_TEST_SHOT"))
             menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_TEST_SHOT"));
+        click(menuCenter+QPoint(186,148)); // Next
+        QTest::qWait(40);
+        settings->setProperty("crosshairStyle",0);
+        QCOMPARE(backend.crosshairs().size(),6);
+        for(int style=1;style<=6;++style){
+            click(menuCenter+QPoint(155,-102));
+            QCOMPARE(settings->property("crosshairStyle").toInt(),style%6);
+            QCOMPARE(settings->property("modules").toInt(),original);
+        }
+        if(qEnvironmentVariableIsSet("CELESTIAL_STYLE_SHOT")){
+            QTest::qWait(60);
+            menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_STYLE_SHOT"));
+        }
+        for (int row=0;row<6;row++) {
+            click(menuCenter+QPoint(90,-102+42*row));
+            QCOMPARE(settings->property("modules").toInt(),original | (((1<<(row+1))-1)<<6));
+        }
+        click(menuCenter+QPoint(186,148)); // Previous
+        QTest::qWait(40);
+        settings->setProperty("modules",original);
         click(menuCenter+QPoint(-129,122));
         QCOMPARE(menu->property("page").toInt(),5);
         click(center+QPoint(0,-124));
@@ -819,7 +858,39 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         const int left = qRound(layout()["x"].toDouble()*(overlay->width()-172*1.1));
         QVERIFY(painted(left+182,200));
         QVERIFY(!painted(left+195,200));
+        // Only the new widgets are enabled. They operate independently of the legacy tiles.
+        settings->setProperty("modules",0xfc0);
+        backend.setProperty("keys",128|256);
+        backend.setProperty("left",7);
+        backend.setProperty("fps",60);
+        const QPoint middle(overlay->width()/2,overlay->height()/2);
+        QTRY_VERIFY(painted(middle.x(),middle.y()-11));
+        QVERIFY(!painted(middle.x(),middle.y()));
+        QList<QImage> shapes;
+        for(int style=0;style<6;++style){
+            settings->setProperty("crosshairStyle",style);
+            QTest::qWait(30);
+            auto image=overlay->grabWindow();
+            auto mark=image.copy(QRect(middle-QPoint(16,16),QSize(32,32)));
+            QVERIFY(!shapes.contains(mark));
+            shapes.append(mark);
+        }
+        settings->setProperty("crosshairStyle",0);
+        QVERIFY(backend.memoryUsage()>=0 && backend.memoryUsage()<=100);
+        auto pixel=[&](int x,int y){
+            const auto image=overlay->grabWindow();
+            return image.pixelColor(QPoint(x,y)*image.devicePixelRatio()).name();
+        };
+        QCOMPARE(pixel(36,330),QString("#43e0b5"));
+        QCOMPARE(pixel(118,330),QString("#43e0b5"));
+        // The second newest sample is drawn in the theme accent after two 250 ms ticks.
+        QTRY_COMPARE(pixel(overlay->width()-38,176),QString("#43e0b5"));
+        QTRY_COMPARE(pixel(overlay->width()-38,243),QString("#43e0b5"));
+        backend.setProperty("keys",0);
+        backend.setProperty("left",0);
+        backend.setProperty("fps",-1);
         settings->setProperty("modules",0);
+        QTRY_VERIFY(!painted(middle.x(),middle.y()-11));
         auto mark=overlay->findChild<QQuickItem *>("celestialWatermark");
         QVERIFY(mark);
         QTRY_VERIFY(overlay->isVisible());

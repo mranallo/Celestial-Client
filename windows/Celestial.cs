@@ -99,19 +99,20 @@ partial class Hud:Form {
     }
     public void Edit(Rectangle area,int index=-1) {
         Hide();Editing=true;BackColor=Theme.Button;ApplyToolColors();RecreateHandle();
+        ram=ReadRam();
         Bounds=area;SelectTile(index<0?selected:index);PlaceTools();toolbar.Visible=true;Show();Activate();Invalidate();
     }
     public void EndEdit(){
         Hide();toolbar.Visible=false;Editing=false;drag=-1;BackColor=TransparencyKey;RecreateHandle();
     }
     public void Pause(){
-        Hide();left.Clear();right.Clear();l=r=false;
+        Hide();left.Clear();right.Clear();l=r=false;ClearGraphs();
     }
     public void ShowMenuLogo(Rectangle area,bool compact){
         if(menuOnly && Visible && Bounds==area && compactLogo==compact)return;
         compactLogo=compact;
         menuOnly=true;
-        left.Clear();right.Clear();l=r=false;
+        left.Clear();right.Clear();l=r=false;ClearGraphs();
         Bounds=area;
         if(!Visible)Show();
         Invalidate();
@@ -127,6 +128,7 @@ partial class Hud:Form {
         l=a;r=b;
         foreach(var q in new[]{left,right})while(q.Count>0 && now-q.Peek()>=1000)q.Dequeue();
         peak=Math.Max(peak,left.Count);
+        SampleWidgets(now);
         if(Bounds!=area)Bounds=area;
         if(!Visible)Show();
         Invalidate();
@@ -165,10 +167,25 @@ partial class Hud:Form {
                     for(int j=0;j<5;j++)Draw(j==4?"──────":codes[j].ToString(),new Rectangle(
                         box.X+(j==0?1:j==4?0:j-1)*w,box.Y+(j==0?0:j==4?2:1)*h,j==4?box.Width:w,j==4?box.Height-2*h:h),
                         !Editing && held[j]);
+                }else if(i==9){
+                    int half=box.Width/2;
+                    Draw("CTRL",new Rectangle(box.X,box.Y,half,box.Height),!Editing && ctrl);
+                    Draw("SHIFT",new Rectangle(box.X+half,box.Y,half,box.Height),!Editing && shift);
                 }else if(i==1){
                     int half=box.Width/2;
                     Draw($"L   {left.Count} CPS",new Rectangle(box.X,box.Y,half,box.Height),!Editing && l);
                     Draw($"R   {right.Count} CPS",new Rectangle(box.X+half,box.Y,half,box.Height),!Editing && r);
+                }else if(i==6)DrawCrosshair(g,box);
+                else if(i==7)Draw("LOCAL    "+DateTime.Now.ToString("HH:mm:ss"),box);
+                else if(i==8){
+                    Draw("SYSTEM RAM    "+(ram<0?"—":ram+"%"),box);
+                    var bar=new Rectangle(box.X+box.Width*10/172,box.Y+box.Height*27/34,box.Width*152/172,Math.Max(1,box.Height*2/34));
+                    using(var line=new SolidBrush(Theme.Line))g.FillRectangle(line,bar);
+                    bar.Width=bar.Width*Math.Max(0,ram)/100;
+                    g.FillRectangle(active,bar);
+                }else if(i==10 || i==11){
+                    Draw("",box);
+                    DrawGraph(g,box,font,i==10?"LEFT CPS":"FPS",i==10?left.Count:Meter.Reading,i==10?cpsHistory:fpsHistory);
                 }else Draw(i==2?$"PEAK    {peak} CPS":i==4?Meter.Label:
                     $"SESSION    {(int)clock.Elapsed.TotalMinutes}:{clock.Elapsed.Seconds:00}",box);
             }
@@ -214,6 +231,7 @@ partial class Launcher:Form {
             // Reserve the legacy HUD color slot so saved tile positions keep their indices.
             var lines=new List<string>{"0"};
             foreach(var t in hud.Tiles) lines.Add(t.ToString());
+            lines.Add(Hud.Crosshairs[hud.CrosshairStyle].name);
             lines.Add(menuTheme.Name);
             File.WriteAllLines(Config,lines);
         }catch(Exception ex){status.Text="Could not save settings. "+ex.Message;}
@@ -250,7 +268,9 @@ partial class Launcher:Form {
         if(menu && music!=null && !music.IsDisposed && music.HandleArrow(key,msg))return true;
         return base.ProcessCmdKey(ref msg,key);
     }
+    readonly bool testProfile;
     public Launcher(string testFolder=null){
+        testProfile=testFolder!=null;
         if(testFolder!=null)folder=testFolder;
         Text="Celestial Client";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
@@ -260,8 +280,11 @@ partial class Launcher:Form {
             if(File.Exists(Config)){
                 var lines=File.ReadAllLines(Config);
                 for(int i=0;i<hud.Tiles.Length && i+1<lines.Length;i++)hud.Tiles[i].Load(lines[i+1]);
-                if(lines.Length>hud.Tiles.Length+1)
-                    hud.Theme=Array.Find(MenuTheme.All,t=>t.Name==lines[hud.Tiles.Length+1])??MenuTheme.All[0];
+                if(lines.Length==hud.Tiles.Length+3)
+                    hud.CrosshairStyle=Math.Max(0,Array.FindIndex(Hud.Crosshairs,s=>s.name==lines[lines.Length-2]));
+                // Older layouts have fewer tile rows, with the theme still on the last line.
+                if(lines.Length>1)
+                    hud.Theme=Array.Find(MenuTheme.All,t=>t.Name==lines[lines.Length-1])??MenuTheme.All[0];
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}
         BuildLauncher();
@@ -363,7 +386,7 @@ partial class Launcher:Form {
             if(open){
                 hud.Pause();menu=true;Home();return;
             }
-            if(hud.Tiles[4].Enabled && gamePid>0)hud.Meter.Start(gamePid,folder);
+            if(hud.NeedsFps && gamePid>0)hud.Meter.Start(gamePid,folder);
             hud.Sample(new Rectangle(pt,rect.Size));
         };
         FormClosed+=(s,e)=>{menu=false;timer.Dispose();gameMenu.Dispose();music?.Dispose();hud.Meter.Dispose();hud.Dispose();};

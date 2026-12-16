@@ -81,6 +81,7 @@ partial class Music:Form {
     readonly Dictionary<string,string> paths=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
     string Title(string path)=>Track.For(path).Title;
     Track selectedTrack;
+    Bitmap localCover;
     public Track Playing=>output?.PlaybackState==PlaybackState.Playing?selectedTrack:null;
     void ShowTracks(){
         tracks.Items.Clear();
@@ -119,6 +120,7 @@ partial class Music:Form {
         var old=output;output=null;current=-1;
         if(old!=null){old.Stop();old.Dispose();}
         source?.Dispose();source=null;clock.Stop();UpdateProgress();
+        selectedTrack=null;localCover?.Dispose();localCover=null;
         toggle.Text="Play";now.Text="Select a song to add it to your playlist.";
         RefreshList(list.SelectedIndex);
     }
@@ -127,8 +129,9 @@ partial class Music:Form {
         if(i<0||i>=queue.Count)return;
         try{
             current=i;
-            selectedTrack=Track.For(queue[i]);
             source=new SongSource(paths[queue[i]]);
+            if(queue[i].StartsWith("@local/"))localCover=Track.LocalCover(paths[queue[i]]);
+            selectedTrack=Track.For(queue[i],localCover);
             var device=new WaveOutEvent();
             output=device;
             device.Init(new NAudio.Wave.SampleProviders.SampleToWaveProvider(source));

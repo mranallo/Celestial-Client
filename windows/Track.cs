@@ -25,12 +25,23 @@ sealed class Track {
             }
         }
     }
-    public static Track For(string path){
+    public static Bitmap LocalCover(string audioFile){
+        foreach(var extension in new[]{".jpg",".jpeg",".png"}){
+            var path=Path.ChangeExtension(audioFile,extension);
+            if(!File.Exists(path))continue;
+            try{
+                using(var image=Image.FromFile(path))return new Bitmap(image,180,180);
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+            catch(ArgumentException){}catch(OutOfMemoryException){ /* GDI+ reports invalid images this way. */ }
+        }
+        return null;
+    }
+    public static Track For(string path,Bitmap localCover=null){
         string key=Path.GetFileNameWithoutExtension(path);
         if(path.StartsWith("@local/")){
             key=key.Replace('_',' ');
             int split=key.IndexOf(" - ",StringComparison.Ordinal);
-            return split>0?new Track(key.Substring(split+3),key.Substring(0,split),null):new Track(key,"Local music",null);
+            return split>0?new Track(key.Substring(split+3),key.Substring(0,split),localCover):new Track(key,"Local music",localCover);
         }
         if(catalog.TryGetValue(key,out var track))return track;
         return new Track(key.Replace('_',' '),"Unknown artist",null);

@@ -51,15 +51,26 @@ The local game wrapper selects Linux runtime 1.7.6 when Celestial passes the gam
 Press **K** during mouse-controlled gameplay to open the menu. It uses the same Minecraft focus and hidden-cursor check as the HUD, including when all modules are off. A visible cursor in chat or a menu normally prevents activation. This is a desktop overlay and cannot read Bedrock's actual world state. Opening it transfers keyboard focus away from the game, which can bring up Bedrock's pause screen. Multiplayer continues running.
 
 - **Color Theme** appears below the main menu and the Modules screen. Hover over a swatch to see its name, then click to apply Orbit (blue), Nebula (violet), Aurora (mint), Solar (amber), Nova (pink) or Lunar (silver). Your choice saves immediately and applies to the HUD, Layout preview, and Visuals and Camera tabs.
-- **Modules** groups the HUD modules by Performance, Input and Session. Click a row to toggle it or its three dots to edit its layout. Settings are shared with the launcher.
+- **Modules** groups the HUD modules by Performance, Input and Session. Click **Next** to see the second page of HUD modules, or scroll the launcher list. Click a row to toggle it or its three dots to edit its layout. Settings are shared with the launcher.
 - **Layout** lets you drag any module and scroll over it to resize from 50% to 250%. Dimmed modules are disabled. Click the module name to cycle through overlapping modules. Use the minus and plus buttons for precise sizing, Reset to restore the selected module, and the arrow to move the toolbar. Positions and scales save automatically.
 - **Cosmetics** offers Celestial Logo, Launcher Banner, Solar, Button, and two animated GIFs, Happy Cat and [Pop Cat](https://tenor.com/view/popcat-cat-gif-22048751). Select a design or Remove cape from K → Cosmetics. The choice is saved and sent directly to the running renderer.
 
 Press **K** to close from any page. **Esc** goes back one page or closes the main menu.
 
+### Optional HUD modules
+
+The second page starts disabled. These six overlays work without commands, mods or extra packs.
+
+- **Crosshair** replaces Bedrock’s crosshair with a themed one that brightens on click. Click the preview beside the toggle to cycle through Split, Dot, Plus, Ring, Box and T. Styles switch instantly. The toggle adds or removes the default crosshair override in Celestial’s existing resource pack. If Bedrock caches the old setting, rejoin the world or relaunch through Celestial. Use **Reset** in Layout to recenter the marks.
+- **Local clock** shows your computer's time in 24-hour format. **System RAM** shows the percentage of physical memory in use across the computer.
+- **Ctrl / Shift** lights up while either side of each key is held. Toggle sprint, toggle sneak and custom game bindings can differ from what these keys show.
+- **Left CPS graph** and **FPS graph** show up to eight seconds of readings. Each graph scales to the highest value in view. They can run independently of the numeric displays. Missing FPS readings leave a gap.
+
 ### Music
 
 Press **K → Music**, choose one of three playlist tabs and use **Rename** to give it a name. **Import music** copies one or more MP3, OGG Vorbis, WAV or FLAC files into your local library and adds them to the selected playlist. Name a file `Artist - Title.ogg` to show the artist in Now Playing. Imported songs stay on this computer in `~/.local/share/Celestial/Music` on Linux or `%LOCALAPPDATA%\CelestialClient\Imported Music` on Windows.
+
+For custom Now Playing artwork, place a JPEG or PNG beside the imported audio in that library. Use the same filename before the extension, such as `Artist - Title.jpg` for `Artist - Title.ogg`. Reopen Music and play the song to see the cover.
 
 Click a library song to add it to any playlist. Removing a song from a playlist keeps its library copy. Switching tabs stops playback. The player remembers your last tab, playlist names and song order.
 

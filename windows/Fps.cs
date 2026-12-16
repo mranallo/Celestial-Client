@@ -29,8 +29,9 @@ class FpsMeter:IDisposable {
     Process capture;
     int target;
     volatile int value,stamp;
+    public int Reading=>target!=0 && value>0 && unchecked((uint)(Environment.TickCount-stamp))<=4000?value:-1;
     public string Label => target==0?"FPS":value<0?"FPS unavailable":
-        value==0 || unchecked((uint)(Environment.TickCount-stamp))>4000?"FPS  …":value+" FPS";
+        Reading<0?"FPS  …":value+" FPS";
     public void Start(int pid,string folder) {
         if(target==pid)return;
         Dispose();target=pid;

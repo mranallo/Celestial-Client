@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Drawing;
 using System.Reflection;
+using System.Collections.Generic;
 using System.Windows.Forms;
 using System.Linq;
 using System.IO.Compression;
@@ -87,6 +88,7 @@ class Smoke {
         const string rc="render_controllers/player.render_controllers.json";
         File.WriteAllText(Path.Combine(renders.FullName,"player.render_controllers.json"),"{\"render_controllers\":{\"controller.render.player.first_person\":{}}}");
         Cycle("block");Cycle("hurt");
+        visuals.CustomCrosshair=true;
         var installedAssets=Environment.GetEnvironmentVariable("CELESTIAL_TEST_GAME");
         if(!string.IsNullOrEmpty(installedAssets))Capes.GamePath=Path.Combine(installedAssets,"assets","assets");
         var path=Capes.Build(root,1,visuals);
@@ -102,10 +104,15 @@ class Smoke {
         var player=File.ReadAllText(Path.Combine(target,"entity/player.entity.json"));
         Assert(player.Contains("query.is_sneaking") && player.Contains("query.is_using_item") && player.Contains("controller.render.celestial.cape"));
         Assert(File.ReadAllText(Path.Combine(target,rc)).Contains("is_hurt_color"));
+        Assert(packs.CrosshairHidden);
+        var crosshair=Path.Combine(target,"textures","ui","cross_hair.png");
+        using(var blank=new Bitmap(crosshair))Assert(blank.Width==16 && blank.GetPixel(7,7).A==0);
+        visuals.CustomCrosshair=false;
         foreach(var module in Visuals.Modules)while(visuals[module.id]>0)Cycle(module.id);
         Assert(!visuals.NeedsPack && visuals.Options(packs.Settings));
         Assert(File.ReadAllText(options)==old);
         Assert(packs.RefreshVisuals(Capes.Build(root,1,visuals)));
+        Assert(!packs.CrosshairHidden && !File.Exists(crosshair));
         Assert(File.ReadAllText(config)==snapshot);
         Assert(!File.Exists(Path.Combine(target,"animations/celestial_guard.animation.json")));
         Assert(!File.Exists(Path.Combine(target,rc)) && !File.Exists(Path.Combine(target,"textures/blocks/fire_0.png")));
@@ -122,10 +129,16 @@ class Smoke {
     }
     static void CheckWindows(string root){
         Application.EnableVisualStyles();
+        // A layout from the six-module client has a theme after its final tile.
+        File.WriteAllLines(Path.Combine(root,"layout.txt"),new[]{"0","1,100,75,110","1,-1,-1,100",
+            "1,-1,-1,100","1,-1,-1,100","1,-1,-1,100","1,-1,-1,100","Solar"});
         using(var launcher=new Launcher(root)){
             launcher.Show();Application.DoEvents();
             var menu=(Form)Field(launcher,"gameMenu");
             var hud=(Hud)Field(launcher,"hud");
+            Assert(hud.Theme.Name=="Solar" && hud.Tiles[0].X==100 && hud.Tiles[0].Scale==110);
+            Assert(hud.Tiles.Length==12 && !hud.Tiles.Skip(6).Any(t=>t.Enabled));
+            hud.Tiles[0].Reset();
             Picture(launcher,"launcher");
             var library=launcher.Controls.OfType<Panel>().Single(p=>p.Controls.OfType<TexturePacks>().Any());
             var packs=library.Controls.OfType<TexturePacks>().Single();
@@ -161,6 +174,40 @@ class Smoke {
             Call(launcher,"Modules",2);Theme("Solar");
             Assert(menu.Controls.OfType<Panel>().Any(p=>p.Controls.OfType<Label>().Any(l=>l.Text=="Input")));
             Call(launcher,"Modules",0);Theme("Aurora");Picture(menu,"modules");
+            Button Row(string label)=>menu.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Button>()).Single(b=>b.Text.Contains(label));
+            Row("Next").PerformClick();
+            Picture(menu,"crosshairs");
+            Assert(Hud.Crosshairs.Length==6);
+            for(int style=0;style<Hud.Crosshairs.Length;style++){
+                Row(Hud.Crosshairs[style].name+"  ›").PerformClick();
+                Assert(hud.CrosshairStyle==(style+1)%6 && !hud.Tiles[6].Enabled);
+            }
+            foreach(var tile in hud.Tiles.Skip(6)){
+                Row(tile.Title).PerformClick();
+                Assert(tile.Enabled);
+            }
+            Row("Previous").PerformClick();
+            Row("FPS Display").PerformClick();
+            Assert(!hud.Tiles[4].Enabled && hud.NeedsFps);
+            // Exercise sampling without calling native keyboard or frame capture APIs.
+            Call(launcher,"Toggle",9);
+            var clicks=(Queue<long>)Field(hud,"left");
+            var cps=(Queue<int>)Field(hud,"cpsHistory");
+            var fpsHistory=(Queue<int>)Field(hud,"fpsHistory");
+            for(int i=0;i<40;i++){
+                clicks.Enqueue(i);
+                Call(hud,"SampleWidgets",250L*i);
+                Call(hud,"SampleWidgets",250L*i+50);
+            }
+            Assert(cps.SequenceEqual(Enumerable.Range(9,32)));
+            Assert(fpsHistory.Count==32 && fpsHistory.All(v=>v==-1));
+            hud.Pause();
+            Assert(cps.Count==0 && fpsHistory.Count==0);
+            Call(launcher,"Toggle",9);
+            Call(launcher,"Toggle",11);
+            Assert(!hud.NeedsFps);
+            Call(launcher,"Toggle",11);
+            Call(launcher,"Toggle",4);
             Assert(hud.Theme.Name=="Aurora");
             Assert(menu.Controls.OfType<Panel>().All(p=>p.BackColor==hud.Theme.Surface));
             menu.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Button>()).Single(b=>b.Text.Contains("Visuals")).PerformClick();
@@ -193,11 +240,16 @@ class Smoke {
                 hud.DrawToBitmap(snapshot,hud.ClientRectangle);
                 var fps=hud.Tiles[4].Box(hud.Size);
                 var song=hud.Tiles[5].Box(hud.Size);
+                var center=hud.Tiles[6].Box(hud.Size);
+                Assert(center.X+center.Width/2==hud.Width/2 && center.Y+center.Height/2==hud.Height/2);
+                Assert(snapshot.GetPixel(hud.Width/2,hud.Height/2-11).ToArgb()==hud.Theme.Accent.ToArgb());
                 Assert(snapshot.GetPixel(fps.X+2,fps.Y+10).ToArgb()==hud.Theme.Accent.ToArgb());
                 Assert(snapshot.GetPixel(song.X+90,song.Y+70).ToArgb()==hud.Theme.Accent.ToArgb());
                 Assert(snapshot.GetPixel(song.X+250,song.Y+70).ToArgb()==hud.Theme.Line.ToArgb());
             }
             Picture(hud,"layout");hud.EndEdit();
+            ((Button)Field(launcher,"launcherStyle")).PerformClick();
+            Assert(hud.CrosshairStyle==1);
             Call(launcher,"OpenMusic");
             var player=(Music)Field(launcher,"music");
             Assert(player.Visible);
@@ -225,6 +277,14 @@ class Smoke {
                 Assert(source.Read(new float[100],0,100)==100);
             var imported=Track.For("@local/Test Artist - calm3.wav");
             Assert(imported.Artist=="Test Artist" && imported.Title=="calm3");
+            var audio=Path.Combine(root,"Imported Music",Path.GetFileName(songFile));
+            Assert(Track.LocalCover(audio)==null);
+            var cover=Path.ChangeExtension(audio,".jpg");
+            File.Copy("assets/covers/alpha.jpg",cover);
+            using(var art=Track.LocalCover(audio)){
+                File.Delete(cover);
+                Assert(art!=null && Field(Track.For("@local/"+Path.GetFileName(audio),art),"cover")==art);
+            }
             tabs[2].PerformClick();Assert(playlist.Items.Count==0);
             tabs[0].PerformClick();Assert(playlist.Items.Count==0);
             tabs[1].PerformClick();Assert(playlist.Items.Count==1);
@@ -239,7 +299,11 @@ class Smoke {
             Assert(((Button[])Field(reopened,"tabs"))[1].Text=="Night mix");
             Assert(((ListBox)Field(reopened,"tracks")).Items.Count==2);
         }
-        using(var restored=new Launcher(root))Assert(((Hud)Field(restored,"hud")).Theme.Name=="Aurora");
+        using(var restored=new Launcher(root)){
+            var hud=(Hud)Field(restored,"hud");
+            Assert(hud.Theme.Name=="Aurora" && hud.Tiles.Skip(6).All(t=>t.Enabled));
+            Assert(hud.CrosshairStyle==1);
+        }
     }
     [STAThread] static void Main(){
         string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());

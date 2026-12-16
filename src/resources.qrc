@@ -4,6 +4,11 @@
         <file>linux_updates.py</file>
         <file alias="version">../windows/version</file>
         <file>Hud.qml</file>
+        <file>Crosshair.qml</file>
+        <file>CrosshairPicker.qml</file>
+        <file alias="visuals/crosshairs.json">../assets/visuals/crosshairs.json</file>
+        <file alias="visuals/hud_crosshair_overlay.json">../assets/visuals/hud_crosshair_overlay.json</file>
+        <file alias="visuals/transparent.png">../assets/visuals/transparent.png</file>
         <file alias="button.png">../assets/button.png</file>
         <file alias="Celestial-Button.mcpack">../assets/Celestial-Button.mcpack</file>
         <file alias="Celestial-Solar.mcpack">../assets/Celestial-Solar.mcpack</file>

@@ -86,16 +86,42 @@ static class Ui {
 }
 
 partial class Launcher {
-    readonly Button[] switches=new Button[6];
+    readonly Button[] switches=new Button[Hud.Order.Length];
     readonly Form gameMenu=new Form{FormBorderStyle=FormBorderStyle.None,StartPosition=FormStartPosition.Manual,
         ShowInTaskbar=false,TopMost=true,KeyPreview=true,BackColor=Color.Magenta,TransparencyKey=Color.Magenta};
     bool attached,closingKey;
     string page;
     Button attach,launch;
+    Button launcherStyle;
+    Button StylePicker(Control parent,int x,int y){
+        Button picker=null;
+        void Refresh(Button b){
+            b.Text=Hud.Crosshairs[hud.CrosshairStyle].name+"  › ";
+            b.Invalidate();
+        }
+        picker=Ui.Button(parent,"",x,y,100,30,()=>{
+            hud.CrosshairStyle=(hud.CrosshairStyle+1)%Hud.Crosshairs.Length;
+            Refresh(picker);Refresh(launcherStyle);Save();hud.Invalidate();
+        });
+        picker.TextAlign=ContentAlignment.MiddleRight;
+        picker.Paint+=(s,e)=>hud.DrawCrosshair(e.Graphics,new Rectangle(4,3,24,24),true);
+        Refresh(picker);
+        return picker;
+    }
     void Toggle(int i){
         var tile=hud.Tiles[i];tile.Enabled=!tile.Enabled;
-        if(i==4 && !tile.Enabled)hud.Meter.Dispose();
+        if(!hud.NeedsFps)hud.Meter.Dispose();
         switches[i].Invalidate();Save();
+        if(i==6){
+            visuals.CustomCrosshair=tile.Enabled;
+            if(testProfile)return;
+            try{
+                var packs=BedrockPacks.Locate();
+                if(packs==null || !packs.Active(Capes.Id) || !packs.RefreshVisuals(Capes.Build(folder,cape,visuals)))
+                    status.Text="Crosshair saved for the next game launch.";
+                else if(BedrockPacks.Running())status.Text="Rejoin if Bedrock’s crosshair hasn't changed.";
+            }catch(Exception){status.Text="Crosshair saved for the next game launch.";}
+        }
     }
     void SetAttached(bool on){
         attached=on;
@@ -169,11 +195,12 @@ partial class Launcher {
         gameMenu.Hide();
         music.OpenLibrary(Screen.FromHandle(game).Bounds);
     }
-    void Modules(int category){
+    void Modules(int category)=>ModulePage(category,0);
+    void ModulePage(int category,int first){
         Page("modules",498,410);
-        ThemePicker(74,354,()=>Modules(category));
+        ThemePicker(74,354,()=>ModulePage(category,first));
         var groups=new[]{"HUD modules","Performance","Input","Session"};
-        int[] categories={2,2,2,3,1,3};
+        int[] categories={2,2,2,3,1,3,2,3,1,2,2,1};
         var left=Ui.Panel(gameMenu,0,0,224,344,menuTheme);
         Ui.Logo(left,16,13,23);
         Ui.Text(left,"CELESTIAL",47,0,170,48);
@@ -185,11 +212,13 @@ partial class Launcher {
         Ui.Button(left,"Reset all",119,216,104,42,()=>{foreach(var t in hud.Tiles)t.Reset();Save();});
         Ui.Button(left,"Visuals  /  Camera",1,258,222,42,()=>VisualMenu(0));
         Ui.Button(left,"Back",1,300,222,42,Home);
-        var indices=Hud.Order.Where(i=>category==0 || category==categories[i]).ToArray();
+        var indices=Hud.Order.Where(i=>category==0 || category==categories[i]).Skip(first).Take(6).ToArray();
         var right=Ui.Panel(gameMenu,238,0,260,86+42*indices.Length,menuTheme);
         Ui.Text(right,groups[category],16,0,230,48);
-        var count=Ui.Text(right,"",16,right.Height-38,236,38,12);
-        void RefreshCount(){count.Text=hud.Tiles.Count(t=>t.Enabled)+" of 6 active     •     Auto-saved";}
+        var count=Ui.Text(right,"",16,right.Height-38,category==0?126:236,38,12);
+        if(category==0)Ui.Button(right,first==0?"Next  ›":"‹  Previous",146,right.Height-34,108,30,
+            ()=>ModulePage(0,first==0?6:0),true);
+        void RefreshCount(){count.Text=hud.Tiles.Count(t=>t.Enabled)+" of "+hud.Tiles.Length+" active"+(category==0?"":"     •     Auto-saved");}
         RefreshCount();count.ForeColor=menuTheme.Muted;
         int y=48;
         foreach(int i in indices){
@@ -200,7 +229,8 @@ partial class Launcher {
                 toggle.BackColor=tile.Enabled?menuTheme.Selected:menuTheme.Button;
                 toggle.Text="   "+(tile.Enabled?"●   ":"○   ")+tile.Title;
             }
-            toggle=Ui.Button(right,"",1,y,215,42,()=>{Toggle(i);Display();RefreshCount();});
+            if(i==6)StylePicker(right,116,y+6);
+            toggle=Ui.Button(right,"",1,y,i==6?115:215,42,()=>{Toggle(i);Display();RefreshCount();});
             toggle.TextAlign=ContentAlignment.MiddleLeft;Display();
             Ui.Button(right,"⋮",216,y,43,42,()=>Edit(i));y+=42;
         }

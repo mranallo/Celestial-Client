@@ -10,10 +10,12 @@ Item {
     signal edit(int moduleIndex)
     property int category: 0
     readonly property var groups: ["HUD modules", "Performance", "Input", "Session"]
-    readonly property var categories: [1,2,2,2,3,3]
+    readonly property var categories: [1,2,2,2,3,3,2,3,1,2,2,1]
+    property int first: 0
+    onCategoryChanged: first = 0
     readonly property int activeCount: names.filter((_,i) => settings.modules & (1 << i)).length
     width: 498; height: 344
-    onVisibleChanged: if (visible) category = 0
+    onVisibleChanged: if (visible) { category = 0; first = 0 }
 
     component Caption: Text {
         font.pixelSize: 14
@@ -137,9 +139,14 @@ Item {
                     required property int index
                     required property string modelData
                     title: modelData; options: true
-                    visible: root.category === 0 || root.categories[index] === root.category
+                    visible: root.category === 0 ? index >= root.first && index < root.first+6
+                                                 : root.categories[index] === root.category
                     selected: !!(root.settings.modules & (1 << index))
-                    onClicked: root.settings.modules ^= 1 << index
+                    onClicked: root.settings.toggleModule(index)
+                    Loader {
+                        active: parent.index === 6; x: 116; y: 6
+                        sourceComponent: CrosshairPicker { settings: root.settings; colors: root.colors }
+                    }
                     onConfigure: root.edit(index)
                     Rectangle { width: 3; height: 20; radius: 1; anchors.verticalCenter: parent.verticalCenter; visible: parent.selected; color: root.colors.accent }
                 }
@@ -147,7 +154,18 @@ Item {
             Rectangle {
                 width: parent.width; height: 38; color: root.colors.surface; radius: 5
                 Caption { x: 16; text: root.activeCount + " of " + root.names.length + " active"; font.pixelSize: 12; color: root.colors.muted }
-                Caption { anchors.right: parent.right; anchors.rightMargin: 16; text: "Auto-saved"; font.pixelSize: 12; color: root.colors.muted }
+                Caption { visible: root.category !== 0; anchors.right: parent.right; anchors.rightMargin: 16; text: "Auto-saved"; font.pixelSize: 12; color: root.colors.muted }
+                Rectangle {
+                    visible: root.category === 0
+                    anchors.right: parent.right; anchors.rightMargin: 6; y: 4
+                    width: 108; height: 30; radius: 5
+                    color: pager.containsMouse ? root.colors.hover : root.colors.selected
+                    Caption { anchors.horizontalCenter: parent.horizontalCenter; text: root.first ? "‹  Previous" : "Next  ›"; color: root.colors.light; font.pixelSize: 13 }
+                    MouseArea {
+                        id: pager; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: root.first = root.first ? 0 : 6
+                    }
+                }
             }
         }
     }
