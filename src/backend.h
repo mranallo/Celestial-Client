@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QJsonObject>
 #include <QDir>
 #include <QUrl>
 #include <QWindow>
@@ -67,7 +68,6 @@ public:
     Q_INVOKABLE QString gameVersion() const;
     Q_INVOKABLE QVariantMap musicLibrary() const;
     Q_INVOKABLE QVariantMap folderTracks(const QUrl &folder) const;
-    Q_INVOKABLE void showCombos();
     Q_INVOKABLE QVariantMap trackCatalog() const;
     Q_INVOKABLE QVariantList packPreview(const QString &id) const;
     Q_INVOKABLE QVariantList texturePacks() const;
@@ -77,12 +77,18 @@ public:
     Q_INVOKABLE QString importTexturePack(const QUrl &url);
     Q_INVOKABLE QString toggleTexturePack(const QString &id, bool enable);
     Q_INVOKABLE void openTextureFolder();
-    Q_INVOKABLE void launch(int cape, const QString &names);
+    Q_INVOKABLE void launch(int cape, const QString &names, const QString &effects);
+    Q_INVOKABLE QVariantList menuThemes() const;
+    Q_INVOKABLE QVariantList visualModules() const;
+    Q_INVOKABLE QString textureFeedback(const QString &id,int choice) const;
+    Q_INVOKABLE QString updateVisual(const QString &id,const QString &effects,int cape);
+    static bool refreshVisualPack(const QString &game,const QString &data,int design,const QJsonObject &effects);
+    static bool applyOptions(const QString &base, const QJsonObject &effects);
     static bool writeChatUi(const QString &folder,const QString &names);
     Q_INVOKABLE QString capePreview(int design) const;
     static QString capeFile();
     Q_INVOKABLE bool selectCape(int design);
-    static bool applyCape(const QString &game, const QString &data, int design);
+    static bool applyCape(const QString &game, const QString &data, int design, const QJsonObject &effects = {});
     Q_INVOKABLE void configure(QWindow *window, bool interactive);
     Q_INVOKABLE void monitor(bool on);
 signals:
@@ -101,6 +107,7 @@ private:
     int keys=0,left=0,right=0,fps=-1,peak=0,seconds=0;
     bool active=false, gameFocused=false, worldPanel=false;
     bool checking=false;
+    QString glintFile,fireFile;
     QTimer timer;
     QElapsedTimer elapsed;
     Counter l,r,frames;

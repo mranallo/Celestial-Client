@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 o=build/win
 r="$o/build/.NETFramework/v4.8"
 art=()
+for item in assets/visuals/*.{json,png} assets/visuals/blocks/*.png; do art+=("-resource:$item,${item#assets/}"); done
 for f in assets/covers/*.jpg; do art+=("-resource:$f,${f##*/}"); done
 dotnet --roll-forward Major "$o/tasks/netcore/bincore/csc.dll" -nologo -nostdlib -target:exe -main:Smoke \
   -out:build/Smoke.exe -r:"$r"/{mscorlib,System,System.Core,System.Drawing,System.Windows.Forms,System.Web.Extensions,System.IO.Compression}.dll \

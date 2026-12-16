@@ -1,0 +1,15 @@
+[
+  {"id":"fire","name":"Low Fire","group":0,"choices":["Off","On"],"hint":"Lower normal and soul fire so more of the screen stays clear."},
+  {"id":"block","name":"Visual Sword Blocking","group":0,"choices":["Off","Both","Sneak","Use"],"hint":"First-person pose only. Use requires Bedrock to register item use. Sneaking also works with ordinary swords."},
+  {"id":"glint","name":"Custom Enchant Glint","group":0,"choices":["Default","Ice","Violet","Gold","Rose","Mint"],"hint":"Change the moving sheen on enchanted items and armor."},
+  {"id":"hurt","name":"Custom Hurt Color","group":0,"choices":["Default","Ice","Violet","Gold","Rose","Mint"],"hint":"Change the damage flash on players. Other mobs keep their usual color."},
+  {"id":"strength","name":"Glint Strength","group":0,"choices":["Default","Subtle","Full","Hidden"],"key":"glint_strength","values":["0.25","1","0"],"hint":"Adjust how strongly the enchantment effect shows."},
+  {"id":"speed","name":"Glint Speed","group":0,"choices":["Default","Slow","Fast","Still"],"key":"glint_speed","values":["0.15","1","0"],"hint":"Adjust how quickly the enchantment sheen moves."},
+  {"id":"clouds","name":"Hide Clouds","group":0,"choices":["Off","On"],"key":"gfx_toggleclouds","values":["0"],"hint":"Clear the clouds above the world."},
+  {"id":"damage","name":"No Hurt Cam","group":1,"choices":["Off","On"],"key":"gfx_damagebobbing","values":["0"],"hint":"Stop the camera from tilting when you take damage."},
+  {"id":"bob","name":"Disable View Bobbing","group":1,"choices":["Off","On"],"key":"gfx_viewbobbing","values":["0"],"hint":"Keep the view level while walking or sprinting."},
+  {"id":"shake","name":"No Camera Shake","group":1,"choices":["Off","On"],"key":"camera_shake","values":["0"],"hint":"Turn off camera shake effects from maps and gameplay."},
+  {"id":"distort","name":"No Screen Distortion","group":1,"choices":["Off","On"],"key":"screen_distortion","values":["0"],"hint":"Reduce the warping effect from portals and nausea."},
+  {"id":"fov","name":"Fixed FOV","group":1,"choices":["Off","On"],"key":"gfx_field_of_view_toggle","values":["0"],"hint":"Keep your configured field of view when sprinting."},
+  {"id":"flash","name":"Hide End Flashes","group":1,"choices":["Off","On"],"key":"hide_endflash","values":["1"],"hint":"Hide bright sky flashes in the End."}
+]

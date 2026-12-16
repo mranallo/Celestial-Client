@@ -214,6 +214,7 @@ partial class Launcher:Form {
             Directory.CreateDirectory(folder);
             var lines=new List<string>{theme.ToString()};
             foreach(var t in hud.Tiles) lines.Add(t.ToString());
+            lines.Add(menuTheme.Name);
             File.WriteAllLines(Config,lines);
         }catch(Exception ex){status.Text="Could not save settings. "+ex.Message;}
     }
@@ -260,13 +261,15 @@ partial class Launcher:Form {
                 var lines=File.ReadAllLines(Config);
                 if(lines.Length>0 && int.TryParse(lines[0],out int index) && index>=0 && index<palette.Length)theme=index;
                 for(int i=0;i<hud.Tiles.Length && i+1<lines.Length;i++)hud.Tiles[i].Load(lines[i+1]);
+                if(lines.Length>hud.Tiles.Length+1)
+                    menuTheme=Array.Find(MenuTheme.All,t=>t.Name==lines[hud.Tiles.Length+1])??MenuTheme.All[0];
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}
         hud.Accent=palette[theme];
         BuildLauncher();
         bool prevDown=true,nextDown=true,upHeld=true,downHeld=true;
         var update=Caption("Checking for updates…",578,9);
-        update.ForeColor=Color.LightSteelBlue;update.Font=status.Font;update.Width=260;update.AutoEllipsis=true;
+        update.ForeColor=Color.LightSteelBlue;update.Font=status.Font;update.Width=360;update.AutoEllipsis=true;
         var checks=new Timer{Interval=60*60*1000};
         bool checking=false;
         Button updates=null;

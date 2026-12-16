@@ -22,13 +22,20 @@ partial class Launcher {
                 buttons[i].FlatAppearance.BorderColor=i==cape?Ui.Blue:Color.FromArgb(48,67,95);
                 buttons[i].Text=i==0?(cape==0?"✓  No cape":names[i]):names[i]+Environment.NewLine+(cape==i?"✓  SELECTED":"SELECT");
             }
-            info.Text=capePending?"Saved for next launch. Close Minecraft and launch through Celestial.":"Changes apply when Minecraft loads its resources.";
+            info.Text=capePending?"Saved for the next game.":"Cape selection applies on world entry.";
         }
         void Choose(int i){
             try{
                 Directory.CreateDirectory(folder);File.WriteAllText(CapeFile,i.ToString());
                 cape=i;capePending=true;RefreshChoice();
-            }catch(Exception){info.Text="Could not save cape selection.";}
+            }catch(Exception){info.Text="Could not save cape selection.";return;}
+            try{
+                if(!BedrockPacks.Running())return;
+                var packs=BedrockPacks.Locate();
+                if(packs!=null && packs.RefreshVisuals(Capes.Build(folder,cape,visuals))){
+                    capePending=false;RefreshChoice();
+                }else info.Text="Saved for the next game launch.";
+            }catch(Exception){info.Text="Saved. Could not refresh the active pack.";}
         }
         for(int i=1;i<buttons.Length;i++){
             int design=i;

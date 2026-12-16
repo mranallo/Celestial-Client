@@ -13,9 +13,12 @@ with tempfile.TemporaryDirectory() as temp:
         return (Path('build')/(updater.PACKAGE+suffix)).read_bytes()
     updater.fetch=asset
     number=Path('windows/version').read_text().strip()
+    with updater.ZipFile(Path('build')/(updater.PACKAGE+'.zip')) as bundle:
+        assert bundle.read(updater.LEGACY_ENTRY)==b''
     assert updater.stage(number,'')=='Up to date'
     assert updater.stage('0.0.1','').startswith('Update ready')
     exe=updater.cached('0.0.1')
+    assert not (exe.parent/updater.LEGACY_ENTRY).exists()
     assert exe.read_bytes()==Path('build/celestial').read_bytes()
     assert updater.cached(number) is None
     exe.write_bytes(b'damaged')

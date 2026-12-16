@@ -27,7 +27,9 @@ sfnd4JQprfr2PgmAx4acrok1JCeW/IqLoCRHe7WzZbbKzp48RM/aKvxDxJCs7I3+
 phRzNNIAL9AFA7t7VS7nT9joHJnRu450LLtybIzVHCbrAgMBAAE=
 -----END PUBLIC KEY-----"""
 PACKAGE = 'Celestial-linux-x86_64'
-FILES = ('celestial', 'cape-mod/libcelestial.so', 'Celestial.mcpack')
+FILES = ('celestial', 'cape-mod/libcelestial.so')
+# Older launchers check for exactly three entries. Never install the retired file.
+LEGACY_ENTRY = 'Celestial.mcpack'
 CACHE = Path(os.getenv('XDG_DATA_HOME') or Path.home()/'.local/share')/'Celestial/linux-updates'
 
 
@@ -52,7 +54,8 @@ def checked_files(data, digest):
     if hashlib.sha256(data).hexdigest() != digest:
         raise ValueError('Wrong checksum')
     with ZipFile(io.BytesIO(data)) as archive:
-        if sorted(archive.namelist()) != sorted(FILES) or sum(i.file_size for i in archive.infolist()) > 67108864:
+        names = sorted(archive.namelist())
+        if names not in (sorted(FILES), sorted((*FILES, LEGACY_ENTRY))) or sum(i.file_size for i in archive.infolist()) > 67108864:
             raise ValueError('Invalid package')
         return {name: archive.read(name) for name in FILES}
 

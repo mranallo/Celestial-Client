@@ -1,6 +1,6 @@
 #include "backend.h"
 #include <QBuffer>
-#include <QtEndian>
+#include "visuals.h"
 #include <QStandardPaths>
 #include <QImage>
 #include <QImageReader>
@@ -9,7 +9,7 @@
 #include <QJsonObject>
 #include <QPainter>
 #include <QSaveFile>
-#include <QVersionNumber>
+
 #include <cmath>
 
 namespace {
@@ -172,45 +172,9 @@ QImage capeAtlas(int design) {
     return atlas;
 }
 
-QByteArray playerDefinition(const QString &pack) {
-    QFile loose(pack + "/entity/player.entity.json");
-    if (loose.open(QIODevice::ReadOnly)) return loose.readAll();
-
-    // Bedrock 26 archives use a 16-byte header and 256-byte directory entries.
-    QFile archive(pack + "/__brarchive/entity.brarchive");
-    if (!archive.open(QIODevice::ReadOnly)) return {};
-    const auto header = archive.read(16);
-    if (header.size()!=16 || !header.startsWith(QByteArray::fromHex("7d2725b1a0527026"))) return {};
-    const auto count = qFromLittleEndian<quint32>(header.constData()+8);
-    const qint64 base = 16 + 256LL*count;
-    if (base > archive.size()) return {};
-    for (quint32 i=0; i<count; ++i) {
-        const auto entry = archive.read(256);
-        if (entry.size()!=256) return {};
-        if (entry[0]!=18 || entry.mid(1,18)!="player.entity.json") continue;
-        const auto offset = base + qFromLittleEndian<quint32>(entry.constData()+248);
-        const auto size = qFromLittleEndian<quint32>(entry.constData()+252);
-        if (size > 4194304 || offset+size > archive.size() || !archive.seek(offset)) return {};
-        return archive.read(size);
-    }
-    return {};
-}
-
-bool buildPack(const QString &game, const QString &folder, int design) {
+bool buildPack(const QString &game, const QString &folder, int design,const QJsonObject &effects) {
     // Resolve the most recent installed player definition without changing game assets.
-    QDir assets(game+"/assets/assets/resource_packs");
-    QVersionNumber latest;
-    auto player = playerDefinition(assets.filePath("vanilla"));
-    for (const auto &dir : assets.entryList({"vanilla_*"},QDir::Dirs)) {
-        auto version = QVersionNumber::fromString(dir.mid(8));
-        if (version <= latest) continue;
-        auto candidate = playerDefinition(assets.filePath(dir));
-        if (!candidate.isEmpty()) {
-            latest=version;
-            player=candidate;
-        }
-    }
-    auto root=QJsonDocument::fromJson(player).object();
+    auto root=Visuals::readGameJson(game,"entity","player.entity.json");
     auto entity=root["minecraft:client_entity"].toObject();
     auto desc=entity["description"].toObject();
     auto textures=desc["textures"].toObject();
@@ -220,6 +184,7 @@ bool buildPack(const QString &game, const QString &folder, int design) {
     textures["celestial"]="textures/entity/celestial_live";
     controllers.append(QJsonObject{{controllerId,
         "query.is_local_player && !variable.is_first_person && !variable.map_face_icon && !query.is_spectator && !query.is_invisible && !query.has_cape && query.armor_texture_slot(1) != 5"}});
+    if(!Visuals::applyPack(game,folder,desc,effects))return false;
     desc["textures"]=textures;
     desc["render_controllers"]=controllers;
     entity["description"]=desc;
@@ -234,7 +199,7 @@ bool buildPack(const QString &game, const QString &folder, int design) {
         }}
     })");
     const QJsonArray version{2,0,0};
-    QJsonObject header{{"name","Celestial Capes"},{"description","Local third-person cape"},
+    QJsonObject header{{"name","Celestial Visuals"},{"description","Local visual modules and cape"},
                        {"uuid",packId},{"version",version},{"min_engine_version",QJsonArray{1,21,90}}};
     QJsonObject module{{"type","resources"},{"uuid","50e8944d-38a7-42d1-943d-25857d9db87c"},{"version",version}};
     QJsonObject manifest{{"format_version",2},{"header",header},{"modules",QJsonArray{module}}};
@@ -284,7 +249,7 @@ bool Backend::selectCape(int design) {
     return out.commit();
 }
 
-bool Backend::applyCape(const QString &game, const QString &data, int design) {
+bool Backend::applyCape(const QString &game, const QString &data, int design,const QJsonObject &effects) {
     if (design<0 || design>6) return false;
     const QString base=data+"/games/com.mojang/";
     QFile config(base+"minecraftpe/global_resource_packs.json");
@@ -300,8 +265,22 @@ bool Backend::applyCape(const QString &game, const QString &data, int design) {
     for (int i=packs.size()-1;i>=0;--i)
         if (packs.at(i).toObject()["pack_id"]==packId) packs.removeAt(i);
     {
-        if (!buildPack(game,base+"resource_packs/CelestialCapes",design)) return false;
+        const QString folder=Visuals::folder(base,"resource_packs","CelestialCapes",packId,true);
+        if (folder.isEmpty() || !buildPack(game,folder,design,effects)) return false;
         packs.prepend(QJsonObject{{"pack_id",packId},{"version",QJsonArray{2,0,0}}});
     }
     return packs==original || (QDir().mkpath(base+"minecraftpe") && save(config.fileName(),QJsonDocument(packs)));
+}
+
+// While running, refresh only the existing, active pack. Never rewrite the game's
+// global selection, other packs, options.txt or any world data here.
+bool Backend::refreshVisualPack(const QString &game,const QString &data,int design,const QJsonObject &effects){
+    const auto base=data+"/games/com.mojang";
+    const auto folder=Visuals::folder(base,"resource_packs","CelestialCapes",packId,false);
+    QFile config(base+"/minecraftpe/global_resource_packs.json");
+    if(folder.isEmpty() || design<0 || design>6 || !config.open(QIODevice::ReadOnly))return false;
+    const auto packs=QJsonDocument::fromJson(config.readAll()).array();
+    for(const auto &pack:packs)
+        if(pack.toObject()["pack_id"]==packId)return buildPack(game,folder,design,effects);
+    return false;
 }

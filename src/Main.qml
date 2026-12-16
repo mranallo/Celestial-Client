@@ -24,7 +24,9 @@ ApplicationWindow {
         id: prefs
         property string updateFeed: "https://github.com/mranallo/Celestial-Client/releases/latest/download"
         property int hudTheme: 0
+        property string menuTheme: "Orbit"
         property int modules: 63
+        property string effects: "{}"
         property bool addedNowPlaying: false
         property int cape: 0
         property string chatNames: "TechnoLion44"
@@ -38,6 +40,8 @@ ApplicationWindow {
         property bool musicLoop: false
         property real musicVolume: 0.5
     }
+    readonly property var themes: backend.menuThemes()
+    readonly property var menuColors: themes.find(t => t.name === prefs.menuTheme) || themes[0]
     readonly property var names: ["FPS Display","Keystrokes","Left & right CPS","Peak left CPS","Session timer","Now Playing"]
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+Return"; onActivated: win.play() }
@@ -51,7 +55,7 @@ ApplicationWindow {
     function play() {
         if (!backend.ready) { Qt.openUrlExternally("https://mcpelauncher.readthedocs.io/en/latest/getting_started/index.html"); return }
         prefs.sync()
-        backend.launch(prefs.cape,prefs.chatNames)
+        backend.launch(prefs.cape,prefs.chatNames,prefs.effects)
     }
     component Txt: Text {
         color: "#f1f5ff"; font.pixelSize: 14; font.family: "Inter"
@@ -96,7 +100,7 @@ ApplicationWindow {
             opacity: compact ? 0.86 : 0.96
         }
     }
-    GameMenu { id: menu; settings: prefs; names: win.names }
+    GameMenu { id: menu; themes: win.themes; colors: win.menuColors; settings: prefs; names: win.names }
     Connections {
         target: backend
         function onUpdateChecked(result) { win.updateStatus=result }
@@ -110,9 +114,10 @@ ApplicationWindow {
         width: Math.min(464, win.width - 28); height: 580; anchors.centerIn: parent
         Image { source: "qrc:/celestial.svg"; width: 33; height: 33 }
         Txt { x: 46; y: 5; text: "Celestial Client"; font.pixelSize: 19; font.bold: true }
-        Action { x: 221; height: 34; width: 100; caption: "Chat"; onClicked: chat.open() }
+        Action { x: 196; height: 34; width: 76; caption: "Visuals"; onClicked: visualDialog.visible=true }
+        Action { x: 278; height: 34; width: 66; caption: "Chat"; onClicked: chat.open() }
         Action {
-            anchors.right: parent.right; height: 34; width: 132
+            anchors.right: parent.right; height: 34; width: 114
             caption: "Cosmetics"
             onClicked: wardrobe.visible = true
         }
@@ -282,9 +287,8 @@ ApplicationWindow {
                 win.gameVersion ? "Ready to launch Bedrock " + win.gameVersion : "No compatible Bedrock installation found")
         }
         Small {
-            y: 557; width: 256; text: "v"+Qt.application.version+"   •   "+win.updateStatus; color: "#b0c4de"
+            y: 557; width: 360; text: "v"+Qt.application.version+"   •   "+win.updateStatus; color: "#b0c4de"
         }
-        Action { x: 264; y: 549; width: 94; height: 34; caption: "Combos"; onClicked: backend.showCombos() }
         Action { x: 368; y: 549; width: 96; height: 34; caption: "Updates"; onClicked: updates.open() }
     }
     Popup {
@@ -319,6 +323,17 @@ ApplicationWindow {
                 }
             }
         }
+    }
+    Rectangle {
+        id: visualDialog; objectName: "visualDialog"
+        anchors.fill: parent; color: "#cb060910"; visible: false
+        MouseArea { anchors.fill: parent; onClicked: visualDialog.visible=false }
+        Effects {
+            colors: win.menuColors
+            anchors.centerIn: parent; settings: prefs
+            onBack: visualDialog.visible=false
+        }
+        Shortcut { sequence: "Escape"; enabled: visualDialog.visible; onActivated: visualDialog.visible=false }
     }
     Rectangle {
         id: wardrobe

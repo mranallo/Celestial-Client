@@ -19,19 +19,20 @@ partial class Launcher {
         }
         packs.UpgradeActiveBundle("Solar.mcpack");
         packs.UpgradeActiveBundle("Button.mcpack");
-        if(!File.Exists(CapeFile))return;
-        if(cape==0)packs.Disable(Capes.Id);
-        else if(capePending || !packs.Active(Capes.Id)){
-            string file=Capes.Build(folder,cape);
+        if(!visuals.Options(packs.Settings))status.Text="Some visual settings are unavailable in this Bedrock profile.";
+        // Keep a development pack active even with all effects off, so the
+        // first toggle can be picked up without changing the active list.
+        if(capePending || visuals.NeedsPack || !packs.Active(Capes.Id)){
+            string file=Capes.Build(folder,cape,visuals);
             if(file==null){
-                using(var picker=new FolderBrowserDialog{Description="Choose Minecraft for Windows' Content or data folder to load capes.",ShowNewFolderButton=false}){
+                using(var picker=new FolderBrowserDialog{Description="Choose Minecraft for Windows' Content or data folder to load visual modules and capes.",ShowNewFolderButton=false}){
                     if(picker.ShowDialog()==DialogResult.OK){
                         Capes.GamePath=picker.SelectedPath;
-                        file=Capes.Build(folder,cape);
+                        file=Capes.Build(folder,cape,visuals);
                     }
                 }
             }
-            if(file==null){status.Text="Cape unavailable. Select a readable Minecraft folder next launch.";return;}
+            if(file==null){status.Text="Visual pack unavailable. Select a readable Minecraft folder next launch.";return;}
             packs.Enable(file,Array.Empty<string>(),Capes.Id);
         }
         capePending=false;
@@ -44,6 +45,7 @@ partial class Launcher {
     }
     void RestoreResources(){
         try{
+            if(File.Exists(Path.Combine(folder,"visuals.json")))capePending=true;
             if(File.Exists(GameFolder))Capes.GamePath=File.ReadAllText(GameFolder);
             if(File.Exists(CapeFile) && int.TryParse(File.ReadAllText(CapeFile),out int saved) && saved>=0 && saved<=6){
                 cape=saved;capePending=true;

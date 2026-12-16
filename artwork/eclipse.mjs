@@ -4,7 +4,8 @@ import {dirname} from 'node:path'
 import {deflateSync} from 'node:zlib'
 const solar=process.argv.includes('--solar')
 const button=process.argv.includes('--button')
-const root=button?'build/button/':solar?'build/solar/':'build/eclipse/'
+const visuals=process.argv.includes('--visuals')
+const root=visuals?'assets/visuals/':button?'build/button/':solar?'build/solar/':'build/eclipse/'
 function u32(n){let b=Buffer.alloc(4);b.writeUInt32BE(n>>>0);return b}
 function chunk(tag,payload){
   const bytes=Buffer.concat([Buffer.from(tag),payload])
@@ -36,7 +37,7 @@ function edge(c=ink){
   }))
 }
 function save(path,scale=1){
-  const file=root+(path==='pack_icon'?'':'textures/')+path+'.png'
+  const file=root+(visuals?'':path==='pack_icon'?'':'textures/')+path+'.png'
   const rows=[]
   for(const row of pixels){
     const data=Buffer.concat([Buffer.from([0]),...row.map(c=>Buffer.from((!c?'00000000':c.length===6?c+'ff':c).repeat(scale),'hex'))])
@@ -55,7 +56,9 @@ function sprite(name,palette,rows){
   }))
   save('items/'+name)
 }
-if(button){
+if(visuals){
+  (await import('./visuals.mjs')).render({canvas,dot,save,mix})
+}else if(button){
   (await import('./button.mjs')).render({canvas,dot,box,line,disk,star,edge,save,mix})
 }else if(solar){
   (await import('./solar.mjs')).render({canvas,dot,box,line,disk,star,edge,save,sprite,mix,ink,white})

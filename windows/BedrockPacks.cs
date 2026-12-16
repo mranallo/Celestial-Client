@@ -17,6 +17,14 @@ sealed class BedrockPacks {
         packs=Path.Combine(root,"resource_packs");
         config=Path.Combine(settings,"minecraftpe","global_resource_packs.json");
     }
+    public string GameData=>Path.GetDirectoryName(packs);
+    public string Settings {
+        get {
+            var profile=Path.GetDirectoryName(config);
+            var shared=Path.Combine(GameData,"minecraftpe");
+            return File.Exists(Path.Combine(profile,"options.txt")) || !File.Exists(Path.Combine(shared,"options.txt"))?profile:shared;
+        }
+    }
     public static bool Running(){
         foreach(string name in new[]{"Minecraft.Windows","Minecraft.Windows.GDK"}){
             var processes=Process.GetProcessesByName(name);
@@ -99,6 +107,17 @@ sealed class BedrockPacks {
             }
         }
     }
+    string VisualFolder=>Path.Combine(GameData,"development_resource_packs","Celestial-"+Capes.Id);
+    public bool RefreshVisuals(string file){
+        if(file==null || !Directory.Exists(VisualFolder) || !Active(Capes.Id))return false;
+        using(var f=File.OpenRead(file))
+        using(var zip=new ZipArchive(f,ZipArchiveMode.Read)){
+            if((string)Metadata(zip)["pack_id"]!=Capes.Id)throw new InvalidDataException();
+            // Only swap the contents. Bedrock owns the active list during play.
+            Install(zip,Capes.Id,VisualFolder,null,false);
+        }
+        return true;
+    }
     public void Enable(string file,IEnumerable<string> replace,string requiredId=null){
         var entries=Entries();
         using(var f=File.OpenRead(file))
@@ -120,6 +139,16 @@ sealed class BedrockPacks {
                     if(requiredId==null || id==BadgeId){Store(entries);return;}
                     throw new IOException("Remove the older imported Celestial Capes pack first.");
                 }
+            }
+            if(id==Capes.Id){
+                Directory.CreateDirectory(Path.GetDirectoryName(VisualFolder));
+                if(Directory.Exists(dest)){
+                    if((File.GetAttributes(dest)&FileAttributes.ReparsePoint)!=0 ||
+                        (string)Header(File.ReadAllText(Path.Combine(dest,"manifest.json")))["pack_id"]!=id)
+                        throw new InvalidDataException();
+                    Directory.Move(dest,VisualFolder);
+                }
+                dest=VisualFolder;
             }
             Install(zip,id,dest,entries,false);
         }
@@ -159,7 +188,7 @@ sealed class BedrockPacks {
             }
             try{
                 Directory.Move(staging,dest);
-                try{Store(entries);}catch{Directory.Move(dest,staging);throw;}
+                try{if(entries!=null)Store(entries);}catch{Directory.Move(dest,staging);throw;}
             }catch{if(Directory.Exists(old))Directory.Move(old,dest);throw;}
             if(!keepBackup && Directory.Exists(old))Directory.Delete(old,true);
         }finally{if(Directory.Exists(staging))Directory.Delete(staging,true);}

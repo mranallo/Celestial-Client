@@ -1,9 +1,10 @@
 #include <QUrl>
-#include <QDesktopServices>
 #include <QDirIterator>
 #include <QGuiApplication>
 #include <X11/keysym.h>
 #include "backend.h"
+#include "visuals.h"
+#include <QJsonDocument>
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <QProcess>
@@ -90,7 +91,7 @@ QString Backend::gameVersion() const {
     return QFileInfo(gameDirectory(QDir(data + "/mcpelauncher/versions"))).fileName();
 }
 
-void Backend::launch(int cape, const QString &names) {
+void Backend::launch(int cape, const QString &names, const QString &effects) {
     if (!ready()) {
         status = "Install Minecraft Bedrock Launcher or set CELESTIAL_LAUNCHER to its executable and restart.";
         emit changed();
@@ -103,8 +104,10 @@ void Backend::launch(int cape, const QString &names) {
         emit changed();
         return;
     }
-    const bool capeOk = applyCape(game,data,cape);
-    const bool chatOk = capeOk && writeChatUi(data+"/games/com.mojang/resource_packs/CelestialCapes",names);
+    const auto selected=QJsonDocument::fromJson(effects.toUtf8()).object();
+    const bool optionsOk=applyOptions(data+"/games/com.mojang",selected);
+    const bool capeOk = applyCape(game,data,cape,selected);
+    const bool chatOk = capeOk && writeChatUi(data+"/games/com.mojang/development_resource_packs/CelestialCapes",names);
     QProcess p;
     auto root=QCoreApplication::applicationDirPath();
     QString mods=root+"/cape-mod";
@@ -116,12 +119,27 @@ void Backend::launch(int cape, const QString &names) {
     p.setProgram(program);
     auto env = QProcessEnvironment::systemEnvironment();
     if (live) env.insert("CELESTIAL_CAPE_FILE",capeFile());
+    glintFile.clear();
+    fireFile.clear();
+    const auto path=capeFile()+".glint";
+    if(live && Visuals::prepareGlint(game,data+"/games/com.mojang",selected["glint"].toInt(),path)){
+        glintFile=path;
+        env.insert("CELESTIAL_GLINT_FILE",path);
+        env.insert("CELESTIAL_GLINT_RESULT",path+".result");
+    }
+    const auto firePath=capeFile()+".fire";
+    if(live && Visuals::prepareFire(game,data+"/games/com.mojang",selected["fire"].toInt()==1,firePath)){
+        fireFile=firePath;
+        env.insert("CELESTIAL_FIRE_FILE",fireFile);
+        env.insert("CELESTIAL_FIRE_RESULT",fireFile+".result");
+    }
     env.insert("SDL_VIDEODRIVER","x11");
     env.insert("GLFW_PLATFORM","x11");
     p.setProcessEnvironment(env);
     if (p.startDetached()) {
         monitor(true);
-        if (!live) { status = "Could not update the cape. Check Bedrock Global Resources."; emit changed(); }
+        if (!optionsOk) { status="Could not apply camera settings. Check Bedrock options."; emit changed(); }
+        else if (!live) { status = "Could not update cape or visual effects. Check Global Resources."; emit changed(); }
         else if (!chatOk) { status = "Could not save chat badge settings."; emit changed(); }
     }
     else { status = p.errorString(); emit changed(); }
@@ -276,15 +294,6 @@ void Backend::sample() {
     emit changed();
 }
 
-
-void Backend::showCombos(){
-    QDir directory(QCoreApplication::applicationDirPath());
-    if(!directory.exists("Celestial.mcpack"))directory.cd("../share/celestial");
-    if(directory.exists("Celestial.mcpack") && QDesktopServices::openUrl(QUrl::fromLocalFile(directory.absolutePath())))
-        status="Enable Celestial.mcpack in your world’s Behavior Packs.";
-    else status="Couldn't locate the combo pack.";
-    emit changed();
-}
 
 QVariantMap Backend::folderTracks(const QUrl &folder) const {
     QVariantMap tracks;

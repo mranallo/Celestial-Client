@@ -2,15 +2,17 @@ import QtQuick
 
 Item {
     id: root
+    required property var colors
     required property var settings
     required property var names
     signal back()
+    signal visuals()
     signal edit(int moduleIndex)
     property int category: 0
-    readonly property var groups: ["All modules", "Performance", "Input", "Session"]
+    readonly property var groups: ["HUD modules", "Performance", "Input", "Session"]
     readonly property var categories: [1,2,2,2,3,3]
     readonly property int activeCount: names.filter((_,i) => settings.modules & (1 << i)).length
-    width: 498; height: 330
+    width: 498; height: 372
     onVisibleChanged: if (visible) category = 0
 
     component Caption: Text {
@@ -19,7 +21,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
     }
     component Panel: Rectangle {
-        radius: 6; color: "#191b20"; border.color: "#30333c"
+        radius: 6; color: root.colors.button; border.color: root.colors.border
         Rectangle {
             anchors.fill: parent; anchors.margins: -3
             color: "transparent"; radius: 9; border.width: 3; border.color: "#23000000"
@@ -69,8 +71,8 @@ Item {
         signal clicked()
         signal configure()
         width: parent.width; height: 42
-        color: hot.containsMouse || dots.containsMouse ? "#245eb0" : selected ? "#22272f" : "transparent"
-        readonly property color ink: hot.containsMouse || dots.containsMouse ? "#ffffff" : selected ? "#65afff" : "#c1c6cf"
+        color: hot.containsMouse || dots.containsMouse ? root.colors.hover : selected ? root.colors.selected : "transparent"
+        readonly property color ink: hot.containsMouse || dots.containsMouse ? "#ffffff" : selected ? root.colors.light : "#c1c6cf"
         Icon { x: 15; visible: entry.symbol >= 0; kind: entry.symbol; ink: entry.ink }
         Caption { x: entry.symbol >= 0 ? 45 : 16; text: entry.title; color: entry.ink }
         Caption { visible: entry.arrow; anchors.right: parent.right; anchors.rightMargin: 16; text: "›"; font.pixelSize: 19; color: entry.ink }
@@ -90,14 +92,14 @@ Item {
         }
     }
     Panel {
-        width: 224; height: 330
+        width: 224; height: 372
         Column {
             x: 1; y: 1; width: parent.width-2
             Rectangle {
-                width: parent.width; height: 48; color: "#121419"; radius: 5
-                Image { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 23; height: 23; source: "qrc:/celestial.svg" }
+                width: parent.width; height: 48; color: root.colors.surface; radius: 5
+                Image { x: 15; anchors.verticalCenter: parent.verticalCenter; width: 23; height: 23; source: root.colors.logo || "qrc:/celestial.svg" }
                 Caption { x: 47; text: "CELESTIAL"; font.bold: true; font.letterSpacing: 1.2; color: "#f2f5fa" }
-                Caption { x: 157; text: "HUD"; color: "#65afff"; font.pixelSize: 10; font.bold: true }
+                Caption { x: 157; text: "HUD"; color: root.colors.accent; font.pixelSize: 10; font.bold: true }
             }
             Repeater {
                 model: root.groups
@@ -110,7 +112,7 @@ Item {
                 }
             }
             Rectangle {
-                width: parent.width; height: 28; color: "#13151a"
+                width: parent.width; height: 28; color: root.colors.surface
                 Caption {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "HUD color   •   "+["Blue","Ice","Violet"][root.settings.hudTheme]
@@ -126,6 +128,7 @@ Item {
                 Entry { width: 124; title: "Edit layout"; onClicked: root.edit(-1) }
                 Entry { width: 98; title: "Reset all"; onClicked: root.settings.positions="{}" }
             }
+            Entry { title: "Visuals  /  Camera"; symbol: 4; arrow: true; onClicked: root.visuals() }
             Entry { title: "Back"; symbol: 5; onClicked: root.back() }
         }
     }
@@ -135,10 +138,10 @@ Item {
             id: rows
             x: 1; y: 1; width: parent.width-2
             Rectangle {
-                width: parent.width; height: 48; color: "#15171c"; radius: 5
+                width: parent.width; height: 48; color: root.colors.surface; radius: 5
                 Icon { x: 15; kind: root.category; ink: "#e3e8f0" }
                 Caption { x: 45; text: root.groups[root.category]; color: "#edf2fa"; font.bold: true }
-                Caption { anchors.right: parent.right; anchors.rightMargin: 16; text: "MODULES"; font.pixelSize: 10; color: "#939bab"; font.letterSpacing: 1 }
+                Caption { anchors.right: parent.right; anchors.rightMargin: 16; text: "MODULES"; font.pixelSize: 10; color: root.colors.muted; font.letterSpacing: 1 }
             }
             Repeater {
                 model: root.names
@@ -150,13 +153,13 @@ Item {
                     selected: !!(root.settings.modules & (1 << index))
                     onClicked: root.settings.modules ^= 1 << index
                     onConfigure: root.edit(index)
-                    Rectangle { width: 3; height: 20; radius: 1; anchors.verticalCenter: parent.verticalCenter; visible: parent.selected; color: "#539fff" }
+                    Rectangle { width: 3; height: 20; radius: 1; anchors.verticalCenter: parent.verticalCenter; visible: parent.selected; color: root.colors.accent }
                 }
             }
             Rectangle {
-                width: parent.width; height: 38; color: "#14161b"; radius: 5
-                Caption { x: 16; text: root.activeCount + " of " + root.names.length + " active"; font.pixelSize: 12; color: "#9ca7b7" }
-                Caption { anchors.right: parent.right; anchors.rightMargin: 16; text: "Auto-saved"; font.pixelSize: 12; color: "#9ca7b7" }
+                width: parent.width; height: 38; color: root.colors.surface; radius: 5
+                Caption { x: 16; text: root.activeCount + " of " + root.names.length + " active"; font.pixelSize: 12; color: root.colors.muted }
+                Caption { anchors.right: parent.right; anchors.rightMargin: 16; text: "Auto-saved"; font.pixelSize: 12; color: root.colors.muted }
             }
         }
     }

@@ -16,9 +16,9 @@ import json,zipfile,pathlib
 d=pathlib.Path('build/win')
 exe=(d/'Celestial.exe').read_bytes()
 assert exe.startswith(b'MZ') and (d/'badges.mcpack').read_bytes() in exe
-for asset in [d/'banner.png',d/'4.png',d/'6.png',pathlib.Path('assets/pop-cat.gif'),d/'combos.mcpack',pathlib.Path('assets/happy-cat.gif'),*pathlib.Path('assets').glob('Celestial-*.mcpack')]:
+for asset in [d/'banner.png',d/'4.png',d/'6.png',pathlib.Path('assets/pop-cat.gif'),pathlib.Path('assets/happy-cat.gif'),*pathlib.Path('assets').glob('Celestial-*.mcpack')]:
     assert asset.read_bytes() in exe,asset
-assert all(x.encode('utf-16-le') not in exe for x in ('Chat badges','chatNames','namesInput'))
+assert all(x.encode('utf-16-le') not in exe for x in ('Chat badges','chatNames','namesInput','Combos','Copy solo command'))
 with zipfile.ZipFile(d/'badges.mcpack') as z:
     assert set(z.namelist())=={'manifest.json','ui/','ui/chat_screen.json','ui/hud_screen.json'}
     for n in z.namelist():

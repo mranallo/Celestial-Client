@@ -1,0 +1,32 @@
+[
+  {
+    "name":"Orbit", "surface":"#10141c", "button":"#141820", "line":"#303d51",
+    "border":"#36659f", "selected":"#1d304c", "hover":"#245eb0",
+    "accent":"#559fff", "light":"#a7cdff", "muted":"#a0b5d1"
+  },
+  {
+    "name":"Nebula", "surface":"#161220", "button":"#1e192b", "line":"#433559",
+    "border":"#7953a4", "selected":"#372651", "hover":"#6940ab",
+    "accent":"#b287ff", "light":"#d7bcff", "muted":"#b9aacd"
+  },
+  {
+    "name":"Aurora", "surface":"#0c1918", "button":"#122320", "line":"#254941",
+    "border":"#287e6c", "selected":"#123e35", "hover":"#096a59",
+    "accent":"#43e0b5", "light":"#9ff5da", "muted":"#9dbfb7"
+  },
+  {
+    "name":"Solar", "surface":"#1c1510", "button":"#271e15", "line":"#503a25",
+    "border":"#99662e", "selected":"#462c14", "hover":"#924c0d",
+    "accent":"#ffb34e", "light":"#ffd89e", "muted":"#c9b69e"
+  },
+  {
+    "name":"Nova", "surface":"#1e1119", "button":"#281721", "line":"#553141",
+    "border":"#a04467", "selected":"#492035", "hover":"#a12955",
+    "accent":"#ff749e", "light":"#ffb7ce", "muted":"#caa5b5"
+  },
+  {
+    "name":"Lunar", "surface":"#15161a", "button":"#1e2025", "line":"#3d4049",
+    "border":"#6c727e", "selected":"#343840", "hover":"#505763",
+    "accent":"#d2dae6", "light":"#f2f5fb", "muted":"#aeb4c0"
+  }
+]

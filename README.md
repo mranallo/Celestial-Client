@@ -14,7 +14,7 @@ The Windows launcher checks for signed updates at startup and every hour. Reopen
 
 ## Linux
 
-Celestial launches an existing game installation, draws a click-through HUD, and includes an optional world behavior pack for PvP combos.
+Celestial launches an existing game installation and draws a click-through HUD.
 
 ### Start
 
@@ -25,22 +25,16 @@ Run `./build/celestial` or select **Celestial Client** from the desktop app menu
 3. The overlay targets Omarchy with layer shell and a focused XWayland game. Native Wayland game windows are unsupported. If the X11 class differs, set `CELESTIAL_GAME_CLASS` to the game window's WM_CLASS class when starting Celestial. The HUD sits at the upper left of the active display, so fullscreen works best.
 4. FPS estimates XDamage update batches over one second. Compositor batching, partial redraws or missing notifications can skew the number or leave it at zero. It does not measure engine frames. While Minecraft has focus and its X11 cursor has been transparent for 350 ms, Celestial samples movement keys and mouse buttons every 8 ms. Very brief taps may be missed. This approximates mouse capture. A hidden cursor outside gameplay can show the overlay, and modes with a visible cursor can hide it. Input stays in memory. Peak tracks the highest left CPS since attachment.
 
-## Confirmed PvP combos
-
-Find the optional combo pack at `build/Celestial.mcpack`. Import it into Bedrock and activate it in the world's Behavior Packs settings. If file association is unavailable, extract the archive into its own folder inside the game's development_behavior_packs directory. The manifest must be directly inside that folder. Targets Bedrock 1.21.90+ with @minecraft/server 2.0.0.
-
-The [Bedrock damage event](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/worldafterevents?view=minecraft-bedrock-stable) drives the action bar. Consecutive damaging melee hits against one player count until you take damage, switch targets or go 60 game ticks without another hit. Other action bar displays may conflict. The world host must activate the pack. It cannot count hits on unrelated public servers.
-
 ## Build and test
 
-Use CMake, a C++17 compiler, Qt 6 base, declarative, SVG and Wayland, LayerShellQt, libX11, libXdamage, libXfixes, libarchive, Python 3 and Node 22.7+.
+Use CMake, a C++17 compiler, Qt 6 base, declarative, SVG and Wayland, LayerShellQt, libX11, libXdamage, libXfixes, libarchive and Python 3. Regenerating the artwork also requires Node 22.7+.
 
 ```sh
 bin/test
 cmake --install build --prefix "$HOME/.local"
 ```
 
-Tests cover the offscreen launcher, HUD visibility and rolling counters, and combo rules. Verify overlay placement, FPS and combat events in a real game before relying on them.
+Tests cover the offscreen launcher, HUD visibility, rolling counters and visual settings. Verify overlay placement and FPS in a real game before relying on them.
 
 ## Linux updates
 
@@ -56,15 +50,29 @@ The local game wrapper selects Linux runtime 1.7.6 when Celestial passes the gam
 
 Press **K** during mouse-controlled gameplay to open the menu. It uses the same Minecraft focus and hidden-cursor check as the HUD, including when all modules are off. A visible cursor in chat or a menu normally prevents activation. This is a desktop overlay and cannot read Bedrock's actual world state. Opening it transfers keyboard focus away from the game, which can bring up Bedrock's pause screen. Multiplayer continues running.
 
+- **Menu Theme** appears below the main menu and the Modules screen. Hover over a swatch to see its name, then click to apply Orbit (blue), Nebula (violet), Aurora (mint), Solar (amber), Nova (pink) or Lunar (silver). The choice saves immediately and also colors the Visuals and Camera tabs. **HUD color** stays independent.
 - **Modules** groups the HUD modules by Performance, Input and Session. Click a row to toggle it or its three dots to edit its layout. Settings are shared with the launcher.
 - **Layout** lets you drag any module and scroll over it to resize from 50% to 250%. Dimmed modules are disabled. Click the module name to cycle through overlapping modules. Use the minus and plus buttons for precise sizing, Reset to restore the selected module, and the arrow to move the toolbar. Positions and scales save automatically.
 - **Cosmetics** offers Celestial Logo, Launcher Banner, Solar, Button, and two animated GIFs, Happy Cat and [Pop Cat](https://tenor.com/view/popcat-cat-gif-22048751). Select a design or Remove cape from K → Cosmetics. The choice is saved and sent directly to the running renderer.
 
-Press **K** to close from any page. **Esc** goes back one page or closes the main menu. Bedrock controls the separate combo pack's action bar.
+Press **K** to close from any page. **Esc** goes back one page or closes the main menu.
 
 ### Button
 
 Choose **Texture Packs → Celestial PvP · Button → Preview** to see the 16× claw blades, cat armor, matching Button totem and aurora sky. Enable the pack before launching Minecraft. The photo cape is a separate choice in **Cosmetics** and works with other texture packs too.
+
+### Visual modules
+
+Open **Visuals** in the launcher or **K → Modules → Visuals / Camera** in a world. Click a row to cycle its choices. All 13 settings start off or at Default. Changes save immediately.
+
+- **Low Fire and glint color on Linux** can update live when the Celestial renderer finds the individual textures. It skips shared terrain and third-party global packs.
+- **Sword pose and hurt color** apply the next time you enter a world, along with any textures that could not update live.
+- **Bedrock video and camera options** apply automatically when you launch the game through Celestial.
+
+- **Appearance** offers Low Fire, Visual Sword Blocking, Custom Enchant Glint, Custom Hurt Color, Glint Strength, Glint Speed and Hide Clouds. Glint and player damage flashes each have five color presets. A server resource pack can override these visuals.
+- **Camera** offers No Hurt Cam, Disable View Bobbing, No Camera Shake, No Screen Distortion, Fixed FOV and Hide End Flashes. When you turn a Bedrock option override off, Celestial restores the previous value on launch if the game still has the value Celestial applied.
+
+**Visual Sword Blocking** adds a first-person pose with no damage reduction. Both uses sneaking and Bedrock’s [item-use signal](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/molangreference/examples/molangconcepts/queryfunctions?view=minecraft-bedrock-stable). Right-clicking with an ordinary sword can leave that signal off. Sneaking works independently.
 
 ### Local capes
 

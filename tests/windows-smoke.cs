@@ -50,6 +50,7 @@ class Smoke {
             using(var zip=new ZipArchive(file,ZipArchiveMode.Read))
                 Assert(zip.Entries.Count(e=>e.FullName.EndsWith(".png"))==(i==3?53:i==5?42:1));
         }
+        CheckVisuals(root,packs);
         string invalid=Path.Combine(root,"invalid.mcpack");
         using(var dest=File.Create(invalid))
         using(var zip=new ZipArchive(dest,ZipArchiveMode.Create)){
@@ -63,6 +64,51 @@ class Smoke {
         Assert(packs.Active(Capes.Id) && !packs.Active(ids[1]) && !File.Exists(Path.Combine(root,"escape")));
         packs.Disable(Capes.Id);
         Assert(packs.Active("other") && !packs.Active(Capes.Id));
+    }
+    static void CheckVisuals(string root,BedrockPacks packs){
+        var visuals=new Visuals(root);
+        Assert(!visuals.NeedsPack && Visuals.Modules.Length==13);
+        void Cycle(string id)=>visuals.Cycle(Visuals.Modules.Single(m=>m.id==id));
+        string options=Path.Combine(packs.Settings,"options.txt");
+        const string old="gfx_damagebobbing:0.7\r\ngfx_viewbobbing:1\r\nglint_speed:0.5\r\nother:x:y\r\n";
+        File.WriteAllText(options,old);
+        foreach(var id in new[]{"damage","bob","speed","glint","fire"})Cycle(id);
+        Assert(new Visuals(root)["bob"]==1 && visuals.NeedsPack);
+        Assert(visuals.Options(packs.Settings) && visuals.Options(packs.Settings));
+        Assert(File.ReadAllText(options)=="gfx_damagebobbing:0\r\ngfx_viewbobbing:0\r\nglint_speed:0.15\r\nother:x:y\r\n");
+        Assert(!Directory.Exists(Path.Combine(root,"development_behavior_packs")));
+        Assert(!Directory.Exists(Path.Combine(root,"behavior_packs")));
+        using(var file=File.OpenRead(Capes.Build(root,0,visuals)))
+        using(var zip=new ZipArchive(file,ZipArchiveMode.Read)){
+            Assert(zip.GetEntry("entity/player.entity.json")==null);
+            Assert(zip.GetEntry("textures/blocks/fire_0.png")!=null && zip.GetEntry("textures/misc/enchanted_actor_glint.png")!=null);
+        }
+        var renders=Directory.CreateDirectory(Path.Combine(root,"resource_packs","vanilla","render_controllers"));
+        const string rc="render_controllers/player.render_controllers.json";
+        File.WriteAllText(Path.Combine(renders.FullName,"player.render_controllers.json"),"{\"render_controllers\":{\"controller.render.player.first_person\":{}}}");
+        Cycle("block");Cycle("hurt");
+        var installedAssets=Environment.GetEnvironmentVariable("CELESTIAL_TEST_GAME");
+        if(!string.IsNullOrEmpty(installedAssets))Capes.GamePath=Path.Combine(installedAssets,"assets","assets");
+        var path=Capes.Build(root,1,visuals);
+        packs.Enable(path,new string[0],Capes.Id);
+        var target=Path.Combine(root,"development_resource_packs","Celestial-"+Capes.Id);
+        var config=Path.Combine(packs.Settings,"global_resource_packs.json");
+        var snapshot=File.ReadAllText(config);
+        var oldFolder=Path.Combine(root,"resource_packs","Celestial-"+Capes.Id);
+        Directory.Move(target,oldFolder);
+        Assert(!packs.RefreshVisuals(path));
+        packs.Enable(path,new string[0],Capes.Id);
+        Assert(!Directory.Exists(oldFolder));
+        var player=File.ReadAllText(Path.Combine(target,"entity/player.entity.json"));
+        Assert(player.Contains("query.is_sneaking") && player.Contains("query.is_using_item") && player.Contains("controller.render.celestial.cape"));
+        Assert(File.ReadAllText(Path.Combine(target,rc)).Contains("is_hurt_color"));
+        foreach(var module in Visuals.Modules)while(visuals[module.id]>0)Cycle(module.id);
+        Assert(!visuals.NeedsPack && visuals.Options(packs.Settings));
+        Assert(File.ReadAllText(options)==old);
+        Assert(packs.RefreshVisuals(Capes.Build(root,1,visuals)));
+        Assert(File.ReadAllText(config)==snapshot);
+        Assert(!File.Exists(Path.Combine(target,"animations/celestial_guard.animation.json")));
+        Assert(!File.Exists(Path.Combine(target,rc)) && !File.Exists(Path.Combine(target,"textures/blocks/fire_0.png")));
     }
     static object Call(object obj,string method,params object[] args)=>obj.GetType().GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic).Invoke(obj,args);
     static object Field(object obj,string name)=>obj.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(obj);
@@ -96,8 +142,40 @@ class Smoke {
             library.Controls.OfType<Button>().First(b=>b.Text=="HUD modules").PerformClick();
             Assert(!packs.Visible);
             launcher.GetType().GetField("menu",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(launcher,true);
-            Call(launcher,"Home");Picture(menu,"home");
-            Call(launcher,"Modules",0);Picture(menu,"modules");
+            void Theme(string name){
+                var bar=menu.Controls.OfType<Panel>().Single(p=>p.Name=="themePicker");
+                bar.Controls.OfType<Button>().Single(b=>b.AccessibleName==name).PerformClick();
+                Assert(((MenuTheme)Field(launcher,"menuTheme")).Name==name);
+                Assert(File.ReadAllLines(Path.Combine(root,"layout.txt")).Last()==name);
+            }
+            Call(launcher,"Home");
+            var hudColor=hud.Accent;
+            Assert(MenuTheme.All.Length==6);
+            foreach(var theme in MenuTheme.All.Reverse()){
+                Theme(theme.Name);
+                var home=menu.Controls.OfType<Panel>().Single(p=>p.Name!="themePicker");
+                var modules=home.Controls.OfType<Button>().Single(b=>b.Text=="Modules");
+                Assert(home.BackColor==theme.Surface && modules.BackColor==theme.Button);
+                Assert(modules.FlatAppearance.MouseOverBackColor==theme.Hover);
+            }
+            Theme("Nebula");Picture(menu,"home");
+            Call(launcher,"Modules",2);Theme("Solar");
+            Assert(menu.Controls.OfType<Panel>().Any(p=>p.Controls.OfType<Label>().Any(l=>l.Text=="Input")));
+            Call(launcher,"Modules",0);Theme("Aurora");Picture(menu,"modules");
+            Assert(hud.Accent==hudColor);
+            Assert(menu.Controls.OfType<Panel>().All(p=>p.BackColor==((MenuTheme)Field(launcher,"menuTheme")).Surface));
+            menu.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Button>()).Single(b=>b.Text.Contains("Visuals")).PerformClick();
+            Button Visual(string label)=>menu.Controls.OfType<Panel>().Single().Controls.OfType<Button>().Single(b=>b.Text.Trim()==label);
+            Visual("Low Fire").PerformClick();
+            Assert(new Visuals(root)["fire"]==1);
+            Assert(menu.Controls.OfType<Panel>().Single().BackColor==((MenuTheme)Field(launcher,"menuTheme")).Surface);
+            Picture(menu,"effects");
+            Visual("Low Fire").PerformClick();
+            Visual("Camera").PerformClick();
+            Visual("No Hurt Cam").PerformClick();
+            Assert(new Visuals(root)["damage"]==1);
+            Visual("No Hurt Cam").PerformClick();
+            Visual("Back").PerformClick();
             Call(launcher,"Toggle",4);Assert(!hud.Tiles[4].Enabled);Call(launcher,"Toggle",4);
             Call(launcher,"Wardrobe");Picture(menu,"cosmetics");
             var cards=menu.Controls.OfType<Panel>().Single().Controls.OfType<Button>();
@@ -124,6 +202,7 @@ class Smoke {
             Picture(player,"music");player.Hide();Assert(menu.Visible);
             launcher.Close();
         }
+        using(var restored=new Launcher(root))Assert(((MenuTheme)Field(restored,"menuTheme")).Name=="Aurora");
     }
     [STAThread] static void Main(){
         string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());

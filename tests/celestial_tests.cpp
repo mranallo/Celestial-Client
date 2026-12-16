@@ -6,6 +6,9 @@
 #include <QQuickWindow>
 #include <QQuickStyle>
 #include "backend.h"
+#include "visuals.h"
+#include "../runtime/glint.h"
+#include "../runtime/fire.h"
 
 class Tests : public QObject {
     Q_OBJECT
@@ -145,6 +148,35 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         }
         QCOMPARE(Backend::gameDirectory(versions), versions.filePath("1.21.114.1"));
     }
+    void visuals() {
+        QTemporaryDir temp;
+        QDir root(temp.path());
+        QVERIFY(root.mkpath("minecraftpe"));
+        QFile file(root.filePath("minecraftpe/options.txt"));
+        const QByteArray original="gfx_viewbobbing:1\r\ngfx_damagebobbing:0.65\r\nglint_speed:0.5\r\nother:x:y\r\n";
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(original);
+        file.close();
+        const QJsonObject choices{{"bob",1},{"damage",1},{"speed",2}};
+        QVERIFY(Backend::applyOptions(temp.path(),choices));
+        QVERIFY(Backend::applyOptions(temp.path(),choices));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(),QByteArray("gfx_viewbobbing:0\r\ngfx_damagebobbing:0\r\nglint_speed:1\r\nother:x:y\r\n"));
+        file.close();
+        QVERIFY(!root.exists("development_behavior_packs"));
+        QVERIFY(!root.exists("behavior_packs"));
+        QVERIFY(Backend::applyOptions(temp.path(),{}));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(),original);
+        file.close();
+        QVERIFY(Backend::applyOptions(temp.path(),choices));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("gfx_viewbobbing:0\ngfx_damagebobbing:0\nglint_speed:0.8\n");
+        file.close();
+        QVERIFY(Backend::applyOptions(temp.path(),{}));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(file.readAll().contains("glint_speed:0.8"));
+    }
     void capePack() {
         QTemporaryDir temp;
         QDir root(temp.path());
@@ -174,7 +206,7 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             QVERIFY(Backend::applyCape(game,temp.path(),design));
             QCOMPARE(active().size(),2);
             QCOMPARE(active().last().toObject()["pack_id"].toString(),"other");
-            const auto folder=base+"resource_packs/CelestialCapes/";
+            const auto folder=base+"development_resource_packs/CelestialCapes/";
             QImage atlas(folder+"textures/entity/celestial_live.png");
             QCOMPARE(atlas.size(),QSize(1024,512));
             QVERIFY(previous!=atlas);
@@ -185,12 +217,87 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             QVERIFY(contents.contains("query.is_local_player"));
             QVERIFY(!contents.contains("celestial_tap"));
         }
-        QVERIFY(Backend::applyCape(game,temp.path(),0));
+        if (game==temp.path()) {
+            const QString folder="assets/assets/resource_packs/vanilla_1.21.90/render_controllers/";
+            QVERIFY(root.mkpath(folder));
+            QFile rc(root.filePath(folder+"player.render_controllers.json"));
+            QVERIFY(rc.open(QIODevice::WriteOnly));
+            rc.write(R"({"render_controllers":{"controller.render.player.third_person":{"geometry":"Geometry.default"}}})");
+        }
+        const QString pack=base+"development_resource_packs/CelestialCapes/";
+        QVERIFY(QDir().mkpath(base+"resource_packs"));
+        const auto old=base+"resource_packs/CelestialCapes";
+        QVERIFY(QDir().rename(pack.chopped(1),old));
+        QVERIFY(!Backend::refreshVisualPack(game,temp.path(),6,{}));
+        QVERIFY(Backend::applyCape(game,temp.path(),6));
+        QVERIFY(!QFile::exists(old));
+        const auto original=active();
+        QVERIFY(Backend::writeChatUi(pack,"Player"));
+        QVERIFY(Backend::refreshVisualPack(game,temp.path(),6,{{"block",1},{"fire",1},{"glint",3},{"hurt",2}}));
+        QCOMPARE(QImage(pack+"textures/blocks/fire_0.png").size(),QSize(16,512));
+        QCOMPARE(QImage(pack+"textures/misc/enchanted_actor_glint.png").size(),QSize(128,128));
+        QVERIFY(QFile::exists(pack+"animations/celestial_guard.animation.json"));
+        QFile player(pack+"entity/player.entity.json");
+        QVERIFY(player.open(QIODevice::ReadOnly));
+        const auto definition=player.readAll();
+        player.close();
+        QVERIFY(definition.contains("query.is_sneaking") && definition.contains("query.is_using_item"));
+        QFile controller(pack+"render_controllers/player.render_controllers.json");
+        QVERIFY(controller.open(QIODevice::ReadOnly));
+        const auto controllers=QJsonDocument::fromJson(controller.readAll()).object()["render_controllers"].toObject();
+        const auto tint=controllers["controller.render.player.third_person"].toObject()["is_hurt_color"].toObject();
+        QCOMPARE(tint["r"].toDouble(),0.63);
+        controller.close();
+        QVERIFY(Backend::refreshVisualPack(game,temp.path(),0,{}));
+        QCOMPARE(active(),original);
+        QVERIFY(QFile::exists(pack+"ui/chat_screen.json"));
+        QVERIFY(!controller.exists());
+        QVERIFY(player.open(QIODevice::ReadOnly));
+        QVERIFY(!player.readAll().contains("celestial_guard"));
+        player.close();
+        QVERIFY(!QFile::exists(pack+"textures/misc/enchanted_actor_glint.png"));
+        QVERIFY(!QFile::exists(pack+"textures/blocks/fire_0.png"));
+        QVERIFY(!QFile::exists(pack+"animations/celestial_guard.animation.json"));
         QCOMPARE(active().size(),2);
-        QImage off(base+"resource_packs/CelestialCapes/textures/entity/celestial_live.png");
+        QImage off(base+"development_resource_packs/CelestialCapes/textures/entity/celestial_live.png");
         QCOMPARE(off.pixelColor(40,40).alpha(),0);
         QCOMPARE(off.pixelColor(1023,511),QColor(Qt::blue));
         QCOMPARE(active().last().toObject()["pack_id"].toString(),"other");
+        const auto channel=temp.filePath("glint.rgba");
+        QVERIFY(!Visuals::prepareGlint(game,base,2,channel)); // Unknown pack keeps its defaults.
+        auto own=active();
+        own.removeLast();
+        QVERIFY(global.open(QIODevice::WriteOnly));
+        global.write(QJsonDocument(own).toJson());
+        global.close();
+        for(bool low:{true,false}){
+            if(!low && game==temp.path())continue;
+            const auto path=temp.filePath("fire.rgba");
+            QVERIFY(Visuals::prepareFire(game,base,low,path));
+            QFile flames(path);
+            QVERIFY(flames.open(QIODevice::ReadOnly));
+            const auto bytes=flames.readAll();
+            QCOMPARE(bytes.size(),1+FIRE_BYTES);
+            QCOMPARE(bytes.front(),char(low));
+            for(int i=0;i<FIRE_COUNT;++i)
+                QCOMPARE(bytes.mid(1+fireOffset(i+1)-16,16),QByteArray((const char *)fireMark[i],16));
+        }
+        for(int color:{1,2,3,4,5,0}){
+            if(!color && game==temp.path())continue;
+            QVERIFY(Visuals::prepareGlint(game,base,color,channel));
+            QFile output(channel);
+            QVERIFY(output.open(QIODevice::ReadOnly));
+            QCOMPARE(output.size(),1+2*GLINT_BYTES);
+            QCOMPARE(output.read(1),QByteArray(1,char(color)));
+            int i=0;
+            for(const auto &name:{"actor","item"}){
+                QImage png(pack+"textures/misc/enchanted_"+name+"_glint.png");
+                auto pixels=png.convertToFormat(QImage::Format_RGBA8888);
+                auto raw=output.read(GLINT_BYTES);
+                QCOMPARE(raw,QByteArray((const char *)pixels.constBits(),pixels.sizeInBytes()));
+                QCOMPARE(raw.right(16),QByteArray((const char *)glintMark[i++],16));
+            }
+        }
     }
     void chatBadges() {
         QTemporaryDir tmp;
@@ -280,6 +387,12 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowActive(window));
         QVERIFY(!window->property("held").isValid());
+        auto dialog=window->findChild<QQuickItem *>("visualDialog");
+        QVERIFY(dialog && !dialog->isVisible());
+        QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,QPoint(260,39));
+        QTRY_VERIFY(dialog->isVisible());
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->isVisible());
         auto tab=window->findChild<QQuickItem *>("textureTab");
         auto view=window->findChild<QQuickItem *>("textureView");
         QVERIFY(tab && view && !view->isVisible());
@@ -312,6 +425,7 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QVERIFY(!overlay->isVisible());
         QTest::qWait(70);
         const QPoint center(menu->width()/2,menu->height()/2);
+        const auto menuCenter=center-QPoint(0,33); // Theme picker sits below the home and module panels.
         auto click = [&](QPoint pos){ QTest::mouseClick(menu,Qt::LeftButton,Qt::NoModifier,pos); };
         // Ignore the opening key release, then close on the next complete press.
         QTest::keyRelease(menu,Qt::Key_K);
@@ -441,17 +555,41 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
             QTest::keyClick(menu,Qt::Key_Escape);
         }
         QCOMPARE(menu->property("page").toInt(),0);
-        auto background = [&](int offset) {
-            const QImage image = menu->grabWindow();
-            return image.pixelColor((center+QPoint(-120,offset))*image.devicePixelRatio()).name();
+        auto settings=menu->property("settings").value<QObject *>();
+        auto picker=menu->findChild<QQuickItem *>("themePicker");
+        QVERIFY(settings && picker && picker->isVisible());
+        const int originalHud=settings->property("hudTheme").toInt();
+        auto chooseTheme=[&](int index){
+            click(picker->mapToScene(QPointF(140+36*index,28)).toPoint());
         };
+        auto background = [&](int offset,int x=-120) {
+            const QImage image = menu->grabWindow();
+            return image.pixelColor((menuCenter+QPoint(x,offset))*image.devicePixelRatio()).name();
+        };
+        const auto themes=backend.menuThemes();
+        QCOMPARE(themes.size(),6);
+        for(int i=0;i<themes.size();++i){
+            chooseTheme(i);
+            auto colors=themes.at(i).toMap();
+            QCOMPARE(settings->property("menuTheme"),colors["name"]);
+            QTRY_COMPARE(background(-37),colors["button"].toString());
+            QTest::mouseMove(menu,menuCenter+QPoint(0,-37));
+            QTRY_COMPARE(background(-37),colors["hover"].toString());
+            QTest::mouseMove(menu,center+QPoint(300,0));
+        }
+        chooseTheme(1);
+        if(qEnvironmentVariableIsSet("CELESTIAL_THEME_SHOT")){
+            QTest::qWait(100);
+            menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_THEME_SHOT"));
+        }
+        chooseTheme(0);
         for (int offset : {-37,21,79}) {
             QTest::mouseMove(menu,center+QPoint(-200,0));
             QTRY_COMPARE(background(offset),QString("#141820"));
-            QTest::mouseMove(menu,center+QPoint(0,offset));
+            QTest::mouseMove(menu,menuCenter+QPoint(0,offset));
             QTRY_COMPARE(background(offset),QString("#245eb0"));
         }
-        click(center+QPoint(0,79));
+        click(menuCenter+QPoint(0,79));
         QCOMPARE(menu->property("page").toInt(),3);
         auto prefs=menu->property("settings").value<QObject *>();
         click(center+QPoint(-148,-112));
@@ -526,30 +664,53 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QCOMPARE(prefs->property("cape").toInt(),0);
         click(center+QPoint(90,236));
         QCOMPARE(menu->property("page").toInt(),0);
-        click(center-QPoint(0,37));
+        click(menuCenter-QPoint(0,37));
         QTest::qWait(40);
         QCOMPARE(menu->property("page").toInt(),1);
-        QObject *settings = menu->property("settings").value<QObject *>();
-        QVERIFY(settings);
+        QVERIFY(picker->isVisible());
+        chooseTheme(2);
+        QCOMPARE(settings->property("menuTheme").toString(),QString("Aurora"));
+        QCOMPARE(settings->property("hudTheme").toInt(),originalHud);
+        QTRY_COMPARE(background(-116,-60),QString("#123e35"));
         settings->setProperty("modules",31);
         settings->setProperty("positions",QString("{}"));
+        settings->setProperty("effects",QString("{}"));
         int original = settings->property("modules").toInt();
         QTest::mouseMove(menu,center+QPoint(300,0));
         QTest::qWait(60);
         if (qEnvironmentVariableIsSet("CELESTIAL_TEST_SHOT"))
             menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_TEST_SHOT"));
-        click(center+QPoint(-130,-11)); // Input category
+        click(menuCenter+QPoint(-129,122));
+        QCOMPARE(menu->property("page").toInt(),5);
+        click(center+QPoint(0,-124));
+        QVERIFY(settings->property("effects").toString().contains("fire"));
+        click(center+QPoint(0,-124));
+        click(center+QPoint(100,-170));
+        QTest::qWait(50);
+        click(center+QPoint(0,-124));
+        QVERIFY(settings->property("effects").toString().contains("damage"));
+        if (qEnvironmentVariableIsSet("CELESTIAL_VISUAL_SHOT")) {
+            QTest::qWait(100);
+            menu->grabWindow().save(qEnvironmentVariable("CELESTIAL_VISUAL_SHOT"));
+        }
+        click(center+QPoint(0,-124));
+        QCOMPARE(settings->property("effects").toString(),QString("{}"));
+        QTest::keyClick(menu,Qt::Key_Escape);
+        QCOMPARE(menu->property("page").toInt(),1);
+        QCOMPARE(settings->property("menuTheme").toString(),QString("Aurora"));
+        chooseTheme(0);
+        click(menuCenter+QPoint(-130,-32)); // Input category
         QTest::qWait(40);
-        click(center+QPoint(90,-95));
+        click(menuCenter+QPoint(90,-116));
         QCOMPARE(settings->property("modules").toInt(),original ^ 2);
-        click(center+QPoint(90,-95));
-        click(center+QPoint(230,-95));
+        click(menuCenter+QPoint(90,-116));
+        click(menuCenter+QPoint(230,-116));
         QCOMPARE(menu->property("page").toInt(),2);
         QCOMPARE(menu->findChild<QObject *>("editor")->property("selected").toInt(),1);
         QTest::keyClick(menu,Qt::Key_Escape);
-        click(center-QPoint(0,37));
+        click(menuCenter-QPoint(0,37));
         QTest::qWait(40);
-        click(center+QPoint(90,-95));
+        click(menuCenter+QPoint(90,-116));
         QCOMPARE(settings->property("modules").toInt(),original ^ 1);
         QTest::keyClick(menu,Qt::Key_K);
         QTRY_VERIFY(overlay->isExposed());
@@ -562,11 +723,11 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QVERIFY(!painted(50,75));
         emit backend.menuRequested();
         QTRY_VERIFY(menu->isExposed());
-        click(center-QPoint(0,37));
+        click(menuCenter-QPoint(0,37));
         QTest::qWait(40);
-        click(center+QPoint(90,-95));
+        click(menuCenter+QPoint(90,-116));
         QTest::keyClick(menu,Qt::Key_Escape);
-        click(center+QPoint(0,21));
+        click(menuCenter+QPoint(0,21));
         QCOMPARE(menu->property("page").toInt(),2);
         settings->setProperty("positions",QString("{}"));
         QTest::mousePress(menu,Qt::LeftButton,Qt::NoModifier,QPoint(60,75));

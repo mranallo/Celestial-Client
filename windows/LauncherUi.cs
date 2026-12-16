@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.IO;
 using System.Windows.Forms;
 
 partial class Launcher {
@@ -9,6 +8,8 @@ partial class Launcher {
         ClientSize=new Size(520,624);
         Ui.Logo(this,28,22,33);
         Ui.Text(this,"Celestial Client",74,22,174,34,19);
+        visuals=new Visuals(folder);
+        Ui.Button(this,"Visuals",264,22,88,34,()=>VisualMenu(0));
         Ui.Button(this,"Cosmetics",360,22,132,34,Wardrobe);
         var banner=Ui.Panel(this,28,76,464,155);
         var art=Ui.Art("banner");banner.BackgroundImage=art;
@@ -50,16 +51,6 @@ partial class Launcher {
         packsTab=Ui.Button(library,"Texture Packs",236,10,206,35,()=>Tab(true));
         status.SetBounds(28,544,464,26);status.AutoEllipsis=true;status.ForeColor=Color.LightSteelBlue;
         status.Font=new Font("Segoe UI",12,FontStyle.Regular,GraphicsUnit.Pixel);status.Text="Ready to launch Minecraft for Windows";Controls.Add(status);
-        Ui.Button(this,"Combos",292,571,94,34,()=>{
-            try{
-                Directory.CreateDirectory(folder);
-                var file=Path.Combine(folder,"Celestial-Combos.mcpack");
-                using(var input=typeof(Launcher).Assembly.GetManifestResourceStream("combos"))
-                using(var output=File.Create(file))input.CopyTo(output);
-                status.Text="Activate Celestial Combos in your world’s Behavior Packs.";
-                Open(file);
-            }catch(Exception){status.Text="Could not open the combo behavior pack.";}
-        });
         RestoreResources();InitMenu();
         hud.Playing=()=>music?.Playing;hud.SongProgress=()=>music?.Progress??0;
     }

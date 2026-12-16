@@ -1,0 +1,38 @@
+export function lowFire({canvas,dot,save}){
+  const block=name=>save('blocks/'+name)
+  // Bedrock cycles both layers over 32 frames. Keep the upper ten rows clear.
+  for(const soul of [false,true])for(const layer of [0,1]){
+    const colors=soul?['086969','00aaaa','42e9e1','baffff']:['d03905','f66908','ffb317','fff478']
+    const name=(soul?'soul_':'')+'fire_'+layer
+    function flames(frames){
+      canvas(16,16*frames)
+      for(let f=0;f<frames;f++)for(let x=0;x<16;x++){
+        const t=f*Math.PI/16+layer*Math.PI
+        const a=x*Math.PI/8
+        const height=Math.round(3.5+1.5*Math.sin(3*a+t)+Math.sin(5*a-2*t))
+        for(let y=0;y<height;y++){
+          const shade=Math.min(3,height-y-1)
+          dot(x,16*f+15-y,colors[shade])
+        }
+      }
+    }
+    flames(32);block(name)
+    if(!soul){flames(1);block(name+'_placeholder')}
+  }
+}
+
+export function render({canvas,dot,save,mix}){
+  lowFire({canvas,dot,save})
+  const colors=['77cfff','b380ff','ffc45b','ff678c','45efb4']
+  colors.forEach((color,i)=>{
+    canvas(128)
+    for(let x=0;x<128;x++)for(let y=0;y<128;y++){
+      const u=x*Math.PI/64,v=y*Math.PI/64
+      const band=(.5+.5*Math.sin(4*u+2*v+Math.sin(v*3)+.35*Math.cos(u*5)))**3
+      const soft=(.5+.5*Math.sin(u*3-v*5))**2
+      const level=.08+.68*band+.24*soft
+      dot(x,y,mix('000000',color,level))
+    }
+    save('glint-'+(i+1))
+  })
+}

@@ -6,6 +6,9 @@ using System.Linq;
 using System.Windows.Forms;
 
 static class Ui {
+    sealed class ThemedPanel:Panel {
+        public MenuTheme Theme;
+    }
     internal static readonly Color Surface=Color.FromArgb(16,20,28),Blue=Color.FromArgb(52,126,242),Muted=Color.FromArgb(160,181,209);
     public static void Round(Control control,int radius,Color border){
         GraphicsPath Outline(){
@@ -38,6 +41,14 @@ static class Ui {
             BackColor=primary?Blue:Color.FromArgb(20,24,32),ForeColor=Color.White};
         b.FlatAppearance.BorderColor=primary?Color.FromArgb(117,173,255):Color.FromArgb(48,61,81);
         b.FlatAppearance.MouseOverBackColor=Color.FromArgb(36,94,176);
+        var colors=(parent as ThemedPanel)?.Theme;
+        if(colors!=null){
+            b.BackColor=primary?colors.Selected:colors.Button;
+            b.ForeColor=primary?colors.Light:Color.White;
+            b.FlatAppearance.BorderColor=primary?colors.Accent:colors.Line;
+            b.FlatAppearance.MouseOverBackColor=colors.Hover;
+            b.FlatAppearance.MouseDownBackColor=colors.Hover;
+        }
         b.SetBounds(x,y,w,h);
         if(parent is TexturePacks || (parent.Width==464 && h>30) || (parent.Width==350 && h==48) || (parent is Launcher)){
             b.FlatAppearance.BorderSize=0;
@@ -46,9 +57,9 @@ static class Ui {
         }
         b.Click+=(s,e)=>click();parent.Controls.Add(b);return b;
     }
-    public static Panel Panel(Control parent,int x,int y,int w,int h){
-        var p=new Panel{BackColor=Surface};p.SetBounds(x,y,w,h);parent.Controls.Add(p);
-        Round(p,w>=350?14:6,Color.FromArgb(54,84,128));
+    public static Panel Panel(Control parent,int x,int y,int w,int h,MenuTheme colors=null){
+        var p=new ThemedPanel{Theme=colors,BackColor=colors?.Surface??Surface};p.SetBounds(x,y,w,h);parent.Controls.Add(p);
+        Round(p,w>=350?14:6,colors?.Border??Color.FromArgb(54,84,128));
         return p;
     }
     public static Bitmap Art(string name){
@@ -57,6 +68,15 @@ static class Ui {
     }
     public static void Logo(Control parent,int x,int y,int size){
         var image=Art("watermark");
+        if(parent is ThemedPanel panel && panel.Theme!=null){
+            // Keep the two tones of the moon and star, including the antialiased edges.
+            var small=new Bitmap(image,size,size);
+            image.Dispose();image=small;
+            for(int row=0;row<size;row++)for(int column=0;column<size;column++){
+                var pixel=image.GetPixel(column,row);
+                if(pixel.A!=0)image.SetPixel(column,row,Color.FromArgb(pixel.A,pixel.R<122?panel.Theme.Accent:panel.Theme.Light));
+            }
+        }
         var mark=new PictureBox{Image=image,BackColor=Color.Transparent,SizeMode=PictureBoxSizeMode.Zoom};
         mark.SetBounds(x,y,size,size);mark.Disposed+=(s,e)=>image.Dispose();parent.Controls.Add(mark);
     }
@@ -94,7 +114,7 @@ partial class Launcher {
             if(e.KeyCode==Keys.K){e.SuppressKeyPress=true;closingKey=true;}
             else if(e.KeyCode==Keys.Escape){
                 e.SuppressKeyPress=true;
-                if(page=="home" || !menu)Resume();else Home();
+                if(page=="visuals" && menu)Modules(0);else if(page=="home" || !menu)Resume();else Home();
             }
             else if(music!=null && music.HandleArrow(e.KeyCode,new Message()))e.SuppressKeyPress=true;
         };
@@ -117,21 +137,22 @@ partial class Launcher {
     }
     void Home(){
         if(!menu){Resume();return;}
-        Page("home",474,344);
-        var p=Ui.Panel(gameMenu,124,0,350,344);
+        Page("home",474,410);
+        ThemePicker(124,354,Home);
+        var p=Ui.Panel(gameMenu,124,0,350,344,menuTheme);
         Ui.Logo(p,158,22,34);
         Ui.Text(p,"Celestial Menu",0,58,350,38,23,true);
         Ui.Button(p,"Modules",26,111,298,48,()=>Modules(0));
         Ui.Button(p,"Layout",26,169,298,48,()=>Edit(-1));
         Ui.Button(p,"Cosmetics",26,227,298,48,Wardrobe);
-        Ui.Text(p,"K or Esc to close",0,300,350,26,12,true).ForeColor=Ui.Muted;
+        Ui.Text(p,"K or Esc to close",0,300,350,26,12,true).ForeColor=menuTheme.Muted;
         var note=Ui.Button(gameMenu,"♫",0,112,104,120,OpenMusic);
         note.FlatAppearance.BorderSize=0;note.BackColor=note.FlatAppearance.MouseOverBackColor=Color.Magenta;
-        note.ForeColor=Color.FromArgb(167,205,255);note.Font=Ui.Font(64);note.TextAlign=ContentAlignment.TopCenter;
+        note.ForeColor=menuTheme.Light;note.Font=Ui.Font(64);note.TextAlign=ContentAlignment.TopCenter;
         var title=Ui.Text(note,"Music",0,86,104,28,17,true);
         title.Click+=(s,e)=>OpenMusic();
-        note.MouseEnter+=(s,e)=>note.ForeColor=Ui.Blue;
-        note.MouseLeave+=(s,e)=>note.ForeColor=Color.FromArgb(167,205,255);
+        note.MouseEnter+=(s,e)=>note.ForeColor=menuTheme.Accent;
+        note.MouseLeave+=(s,e)=>note.ForeColor=menuTheme.Light;
         Present();
     }
     void Edit(int index){
@@ -149,10 +170,11 @@ partial class Launcher {
         music.OpenLibrary(Screen.FromHandle(game).Bounds);
     }
     void Modules(int category){
-        Page("modules",498,338);
-        var groups=new[]{"All modules","Performance","Input","Session"};
+        Page("modules",498,438);
+        ThemePicker(74,382,()=>Modules(category));
+        var groups=new[]{"HUD modules","Performance","Input","Session"};
         int[] categories={2,2,2,3,1,3};
-        var left=Ui.Panel(gameMenu,0,0,224,330);
+        var left=Ui.Panel(gameMenu,0,0,224,372,menuTheme);
         Ui.Logo(left,16,13,23);
         Ui.Text(left,"CELESTIAL",47,0,170,48);
         for(int j=0;j<4;j++){
@@ -165,19 +187,21 @@ partial class Launcher {
         });
         Ui.Button(left,"Edit layout",1,244,118,42,()=>Edit(-1));
         Ui.Button(left,"Reset all",119,244,104,42,()=>{foreach(var t in hud.Tiles)t.Reset();Save();});
-        Ui.Button(left,"Back",1,286,222,42,Home);
+        Ui.Button(left,"Visuals  /  Camera",1,286,222,42,()=>VisualMenu(0));
+        Ui.Button(left,"Back",1,328,222,42,Home);
         var indices=Hud.Order.Where(i=>category==0 || category==categories[i]).ToArray();
-        var right=Ui.Panel(gameMenu,238,0,260,86+42*indices.Length);
+        var right=Ui.Panel(gameMenu,238,0,260,86+42*indices.Length,menuTheme);
         Ui.Text(right,groups[category],16,0,230,48);
         var count=Ui.Text(right,"",16,right.Height-38,236,38,12);
         void RefreshCount(){count.Text=hud.Tiles.Count(t=>t.Enabled)+" of 6 active     •     Auto-saved";}
-        RefreshCount();count.ForeColor=Ui.Muted;
+        RefreshCount();count.ForeColor=menuTheme.Muted;
         int y=48;
         foreach(int i in indices){
             var tile=hud.Tiles[i];
             Button toggle=null;
             void Display(){
-                toggle.ForeColor=tile.Enabled?Color.FromArgb(101,175,255):Color.LightGray;
+                toggle.ForeColor=tile.Enabled?menuTheme.Light:Color.LightGray;
+                toggle.BackColor=tile.Enabled?menuTheme.Selected:menuTheme.Button;
                 toggle.Text="   "+(tile.Enabled?"●   ":"○   ")+tile.Title;
             }
             toggle=Ui.Button(right,"",1,y,215,42,()=>{Toggle(i);Display();RefreshCount();});

@@ -3,6 +3,8 @@ import QtQuick
 Window {
     id: menu
     objectName: "celestialMenu"
+    required property var themes
+    required property var colors
     required property var settings
     required property var names
     readonly property var track: music.track
@@ -62,8 +64,8 @@ Window {
         required property string caption
         signal clicked()
         width: 298; height: 48; radius: 9
-        color: area.containsMouse ? "#245eb0" : "#141820"
-        border.color: area.containsMouse ? "#519aff" : "#303d51"
+        color: area.containsMouse ? menu.colors.hover : menu.colors.button
+        border.color: area.containsMouse ? menu.colors.accent : menu.colors.line
         Label {
             anchors.verticalCenter: parent.verticalCenter
             anchors.horizontalCenter: parent.horizontalCenter
@@ -86,7 +88,8 @@ Window {
                 event.accepted = true
             } else if (event.key === Qt.Key_Escape) {
                 event.accepted = true
-                if (menu.page !== 0) menu.page = 0
+                if (menu.page === 5) menu.page = 1
+                else if (menu.page !== 0) menu.page = 0
                 else menu.hide()
             }
         }
@@ -102,8 +105,9 @@ Window {
             id: home
             width: 350; height: 344
             anchors.horizontalCenterOffset: Math.max(0,300-parent.width/2)
-            color: "#fa10141c"; radius: 18; border.color: "#36659f"
-            Image { anchors.horizontalCenter: parent.horizontalCenter; y: 22; width: 34; height: 34; source: "qrc:/celestial.svg" }
+            anchors.verticalCenterOffset: -33
+            color: menu.colors.surface; radius: 18; border.color: menu.colors.border
+            Image { anchors.horizontalCenter: parent.horizontalCenter; y: 22; width: 34; height: 34; source: menu.colors.logo || "qrc:/celestial.svg" }
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter; y: 64; font.pixelSize: 23
                 text: "Celestial Menu"
@@ -118,7 +122,7 @@ Window {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 22
                 text: "K or Esc to close"
-                color: "#93a5be"; font.pixelSize: 12; font.bold: false
+                color: menu.colors.muted; font.pixelSize: 12; font.bold: false
             }
         }
         Item {
@@ -131,7 +135,7 @@ Window {
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "♫"; font.pixelSize: 68
-                    color: musicHit.containsMouse ? "#519aff" : "#a7cdff"
+                    color: musicHit.containsMouse ? menu.colors.accent : menu.colors.light
                 }
                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Music"; font.pixelSize: 17 }
             }
@@ -139,6 +143,63 @@ Window {
                 id: musicHit; anchors.fill: parent; hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: menu.page = 4
+            }
+        }
+        Rectangle {
+            id: picker
+            objectName: "themePicker"
+            visible: menu.page === 0 || menu.page === 1
+            anchors.top: menu.page === 0 ? home.bottom : modules.bottom
+            anchors.horizontalCenter: menu.page === 0 ? home.horizontalCenter : modules.horizontalCenter
+            anchors.topMargin: 10
+            width: 350; height: 56; radius: 14
+            color: menu.colors.surface; border.color: menu.colors.border
+            property string preview: ""
+            onVisibleChanged: preview = ""
+            Label {
+                x: 18; y: 10; text: "MENU THEME"; font.pixelSize: 10
+                font.letterSpacing: 1.2; color: menu.colors.muted
+            }
+            Label { x: 18; y: 25; text: picker.preview || menu.colors.name; color: menu.colors.light }
+            Row {
+                x: 122; anchors.verticalCenter: parent.verticalCenter
+                Repeater {
+                    model: menu.themes
+                    delegate: Item {
+                        id: swatch
+                        required property var modelData
+                        readonly property bool chosen: menu.colors.name === modelData.name
+                        width: 36; height: 40
+                        function choose() {
+                            menu.settings.menuTheme = modelData.name
+                            menu.settings.sync()
+                        }
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.name
+                        Accessible.checked: chosen
+                        Accessible.onPressAction: choose()
+                        Rectangle {
+                            anchors.centerIn: parent; width: 30; height: 30; radius: 15
+                            color: "transparent"; border.width: 2
+                            border.color: swatch.chosen ? swatch.modelData.accent : hit.containsMouse ? "#ffffff" : "transparent"
+                            Rectangle {
+                                anchors.centerIn: parent; width: 20; height: 20; radius: 10
+                                color: swatch.modelData.accent
+                                Rectangle {
+                                    visible: swatch.chosen
+                                    anchors.centerIn: parent; width: 7; height: 7; radius: 4
+                                    color: swatch.modelData.surface
+                                }
+                            }
+                        }
+                        MouseArea {
+                            id: hit; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onEntered: picker.preview=swatch.modelData.name
+                            onExited: picker.preview=""
+                            onClicked: swatch.choose()
+                        }
+                    }
+                }
             }
         }
         Music {
@@ -152,7 +213,17 @@ Window {
             visible: menu.page === 3
             onBack: menu.page = 0
         }
+        Effects {
+            colors: menu.colors
+            anchors.centerIn: parent; settings: menu.settings
+            visible: menu.page === 5
+            onBack: menu.page = 1
+        }
         Modules {
+            id: modules
+            colors: menu.colors
+            anchors.verticalCenterOffset: -33
+            onVisuals: menu.page = 5
             anchors.centerIn: parent
             visible: menu.page === 1
             settings: menu.settings
@@ -175,7 +246,7 @@ Window {
             anchors.horizontalCenter: parent.horizontalCenter
             y: topEdge ? 14 : parent.height-height-14
             width: 518; height: 92; radius: 12
-            color: "#fa10141c"; border.color: "#36659f"
+            color: menu.colors.surface; border.color: menu.colors.border
             MouseArea { anchors.fill: parent }
             Label {
                 y: 12; anchors.horizontalCenter: parent.horizontalCenter

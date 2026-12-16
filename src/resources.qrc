@@ -9,7 +9,24 @@
         <file alias="Celestial-Solar.mcpack">../assets/Celestial-Solar.mcpack</file>
         <file alias="Celestial-Eclipse.mcpack">../assets/Celestial-Eclipse.mcpack</file>
         <file>GameMenu.qml</file>
+        <file alias="visuals/themes.json">../assets/visuals/themes.json</file>
         <file>Music.qml</file>
+        <file alias="visuals/blocks/fire_0.png">../assets/visuals/blocks/fire_0.png</file>
+        <file alias="visuals/blocks/fire_0_placeholder.png">../assets/visuals/blocks/fire_0_placeholder.png</file>
+        <file alias="visuals/blocks/fire_1.png">../assets/visuals/blocks/fire_1.png</file>
+        <file alias="visuals/blocks/fire_1_placeholder.png">../assets/visuals/blocks/fire_1_placeholder.png</file>
+        <file alias="visuals/blocks/soul_fire_0.png">../assets/visuals/blocks/soul_fire_0.png</file>
+        <file alias="visuals/blocks/soul_fire_1.png">../assets/visuals/blocks/soul_fire_1.png</file>
+        <file alias="visuals/glint-1.png">../assets/visuals/glint-1.png</file>
+        <file alias="visuals/glint-2.png">../assets/visuals/glint-2.png</file>
+        <file alias="visuals/glint-3.png">../assets/visuals/glint-3.png</file>
+        <file alias="visuals/glint-4.png">../assets/visuals/glint-4.png</file>
+        <file alias="visuals/glint-5.png">../assets/visuals/glint-5.png</file>
+        <file alias="visuals/guard.json">../assets/visuals/guard.json</file>
+        <file alias="visuals/modules.json">../assets/visuals/modules.json</file>
+        <file alias="visuals/guard-conditions.json">../assets/visuals/guard-conditions.json</file>
+        <file alias="visuals/hurt.json">../assets/visuals/hurt.json</file>
+        <file>Effects.qml</file>
         <file>Modules.qml</file>
         <file>Cosmetics.qml</file>
         <file alias="pop-cat.gif">../assets/pop-cat.gif</file>

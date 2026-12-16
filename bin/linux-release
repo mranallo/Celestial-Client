@@ -20,6 +20,8 @@ bundle = out/(updates.PACKAGE+'.zip')
 with zipfile.ZipFile(bundle, 'w', zipfile.ZIP_DEFLATED) as archive:
     for name in updates.FILES:
         archive.write(out/name, name)
+    # Keep upgrades from v0.8.1 working without shipping a behavior pack.
+    archive.writestr(updates.LEGACY_ENTRY, b'')
 digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
 message = f'{updates.PACKAGE}\n{number}\n{digest}'.encode()
 manifest = message + b'\n' + base64.b64encode(key.sign(message, padding.PKCS1v15(), hashes.SHA256()))

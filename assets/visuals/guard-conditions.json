@@ -1,0 +1,5 @@
+[
+  "query.is_local_player && variable.is_first_person && !query.is_spectator && query.is_item_name_any('slot.weapon.mainhand', 0, 'minecraft:wooden_sword', 'minecraft:stone_sword', 'minecraft:iron_sword', 'minecraft:golden_sword', 'minecraft:diamond_sword', 'minecraft:netherite_sword', 'minecraft:copper_sword') && (query.is_sneaking || query.is_using_item)",
+  "query.is_local_player && variable.is_first_person && !query.is_spectator && query.is_item_name_any('slot.weapon.mainhand', 0, 'minecraft:wooden_sword', 'minecraft:stone_sword', 'minecraft:iron_sword', 'minecraft:golden_sword', 'minecraft:diamond_sword', 'minecraft:netherite_sword', 'minecraft:copper_sword') && query.is_sneaking",
+  "query.is_local_player && variable.is_first_person && !query.is_spectator && query.is_item_name_any('slot.weapon.mainhand', 0, 'minecraft:wooden_sword', 'minecraft:stone_sword', 'minecraft:iron_sword', 'minecraft:golden_sword', 'minecraft:diamond_sword', 'minecraft:netherite_sword', 'minecraft:copper_sword') && query.is_using_item"
+]

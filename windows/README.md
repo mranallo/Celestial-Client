@@ -7,8 +7,11 @@ Send only Celestial.exe. It is a portable Windows Forms app targeting .NET Frame
 3. Press **K** in a world to open the Celestial Menu. Pick **Modules**, **Layout**, **Cosmetics** or the music note. Press **Esc** to return to the menu or **K** to resume. The search field accepts normal typing.
 4. Use the three dots beside a module to edit its position and size. Scroll or use the minus and plus buttons to resize from 50% to 250%. The toolbar can move between the top and bottom edges.
 5. In **Texture Packs**, preview Eclipse, Solar and Button or import your own pack. With Minecraft closed, enable a single texture pack. When the launcher cannot identify one Bedrock profile, import using **Open in game** and manage Global Resources in Minecraft.
-6. The **Combos** button opens the optional behavior pack. The world owner must activate it.
-7. When the Bedrock profile is available the launcher installs the fixed badge pack at launch. Only the Linux edition has a gamertag editor. Bedrock updates may change the supported UI bindings.
+6. When the Bedrock profile is available the launcher installs the fixed badge pack at launch. Only the Linux edition has a gamertag editor. Bedrock updates may change the supported UI bindings.
+
+Use **Menu Theme** below the K menu or Modules to select one of six palettes. The choice applies immediately and saves separately from HUD color.
+
+Open **Visuals** or **K → Modules → Visuals / Camera** to change the [13 visual modules](../README.md#visual-modules). Choices save automatically. Sword pose, hurt color, Low Fire and glint color load on world entry. Native video and camera settings apply on the next game launch. Sword blocking is cosmetic. Both responds to sneaking and Bedrock item use, which some swords do not trigger on right-click.
 
 The HUD uses foreground process and hidden cursor checks to approximate gameplay. Fullscreen presentation and cursor behavior require verification on Windows. Try windowed mode if the HUD is hidden. Input checks cover movement, space, mouse buttons and the menu key during gameplay. The app stores module layout and color under %LOCALAPPDATA%\\CelestialClient. A replacement executable can reuse those preferences.
 
@@ -26,7 +29,7 @@ Choose **Texture Packs → Celestial PvP · Button → Preview** to see the 16×
 
 FPS uses the bundled Intel PresentMon 2.6.1 x64 console program. Its license is embedded and extracted beside the helper. The FPS tile samples Minecraft's presentation intervals over roughly half a second. Windows tracing permissions may prevent capture. The launcher doesn't request elevation. Toggle FPS off to stop the helper.
 
-Choose Celestial Logo, Launcher Banner, Solar, Button, Happy Cat or [Pop Cat](https://tenor.com/view/popcat-cat-gif-22048751) under **Cosmetics**. Windows saves the selection for the next launch through Celestial. Close Minecraft first. Linux can switch the texture live through its launcher extension. Windows generates a local resource pack with a render controller for third-person capes and plays both animated cat capes at 10 fps. Unequip any official cape and elytra. If prompted, select the game folder containing the player definition. Older manually imported Celestial Capes packs may need removal through Minecraft's Storage settings.
+Choose Celestial Logo, Launcher Banner, Solar, Button, Happy Cat or [Pop Cat](https://tenor.com/view/popcat-cat-gif-22048751) under **Cosmetics**. On Windows, rejoin to see the selected cape after the development pack is set up. Linux can switch the texture live through its launcher extension. Windows generates a local resource pack with a render controller for third-person capes and plays both animated cat capes at 10 fps. Unequip any official cape and elytra. If prompted, select the game folder containing the player definition. Older manually imported Celestial Capes packs may need removal through Minecraft's Storage settings.
 
 ## Publishing signed releases
 

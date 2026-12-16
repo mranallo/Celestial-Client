@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(celestial LANGUAGES CXX)
+project(celestial LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,15 +39,15 @@ install(FILES share/celestial.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/appli
 install(FILES share/celestial.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 find_package(LayerShellQt REQUIRED)
 target_link_libraries(celestial_core PUBLIC LayerShellQt::Interface X11 Xdamage Xfixes)
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-add_custom_target(pack ALL
-  COMMAND ${Python3_EXECUTABLE} -m zipfile -c ${CMAKE_BINARY_DIR}/Celestial.mcpack manifest.json scripts
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/pack)
-install(FILES ${CMAKE_BINARY_DIR}/Celestial.mcpack DESTINATION share/celestial)
-add_test(NAME combos COMMAND node ${CMAKE_SOURCE_DIR}/tests/combos.mjs)
+add_executable(glint_tests tests/glint.c)
+set_target_properties(glint_tests PROPERTIES AUTOMOC OFF)
+target_compile_options(glint_tests PRIVATE -UNDEBUG)
+target_link_libraries(glint_tests PRIVATE EGL GLESv2)
+add_test(NAME glint_renderer COMMAND glint_tests)
+set_tests_properties(glint_renderer PROPERTIES ENVIRONMENT EGL_PLATFORM=surfaceless SKIP_RETURN_CODE 77)
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/cape-mod/libcelestial.so
     COMMAND bash ${CMAKE_SOURCE_DIR}/runtime/build.sh ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/runtime
-    DEPENDS runtime/cape.c runtime/build.sh)
+    DEPENDS runtime/cape.c runtime/glint.h runtime/fire.h runtime/build.sh)
 add_custom_target(cape_mod ALL DEPENDS ${CMAKE_BINARY_DIR}/cape-mod/libcelestial.so)
 add_dependencies(celestial cape_mod)
 install(FILES ${CMAKE_BINARY_DIR}/cape-mod/libcelestial.so DESTINATION share/celestial/cape-mod)
