@@ -246,7 +246,17 @@ bool Backend::selectCape(int design) {
                 out.write(reinterpret_cast<const char*>(image.constBits()),image.sizeInBytes())!=image.sizeInBytes()) return false;
         }
     }
-    return out.commit();
+    if(!out.commit())return false;
+    // A new server may load the pack again before the live renderer sees it.
+    // Keep the fallback image current, including when the cape is removed.
+    const auto base=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/mcpelauncher/games/com.mojang";
+    const auto folder=Visuals::folder(base,"resource_packs","CelestialCapes",packId,false);
+    if(!folder.isEmpty() && QFileInfo::exists(folder+"/manifest.json")){
+        QSaveFile png(folder+"/textures/entity/celestial_live.png");
+        if(!png.open(QIODevice::WriteOnly) || !atlas.save(&png,"PNG") || !png.commit())
+            qWarning("Could not save cape for the next world load");
+    }
+    return true;
 }
 
 bool Backend::setCustomCrosshair(bool enabled) {

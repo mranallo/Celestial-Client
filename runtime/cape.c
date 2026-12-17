@@ -23,7 +23,11 @@ static unsigned char pixels[W*H*4];
 static const unsigned char signature[] = {255,0,255,255,0,255,255,255,255,255,0,255,0,0,255,255};
 static const char *fileName;
 static int wanted=-1, applied=-1;
-static GLuint cape;
+// Bedrock can retain a previous world's texture while loading a new copy.
+static GLuint capes[16];
+static int capeCount;
+static GLuint nextCape=1;
+static long long scanAt;
 static unsigned frame;
 #define FRAMES 157
 static int ends[FRAMES], frameCount;
@@ -141,6 +145,50 @@ static void updateTextures(struct TextureSet *set){
     }
 }
 
+// Caller has checked the pixel transfer state. Only Celestial-marked textures qualify.
+static void uploadCape(int current,int full) {
+    if(full)glTexSubImage2D(GL_TEXTURE_2D,0,0,0,W,H,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+    if(current>=0) {
+        glTexSubImage2D(GL_TEXTURE_2D,0,16,16,160,256,GL_RGBA,GL_UNSIGNED_BYTE,animation[current]);
+        glTexSubImage2D(GL_TEXTURE_2D,0,192,16,160,256,GL_RGBA,GL_UNSIGNED_BYTE,animation[current]);
+    }
+    GLint mip=0;
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&mip);
+    if(mip)glGenerateMipmap(GL_TEXTURE_2D);
+}
+
+static void updateCapes(int current,long long now) {
+    int changed=wanted!=applied;
+    if(changed || current!=lastFrame || now>=scanAt) {
+        int keep=0;
+        for(int i=0;i<capeCount;i++){
+            if(!matches(capes[i]))continue;
+            capes[keep++]=capes[i];
+            // A pack reload can replace the image without changing its GL name.
+            uploadCape(current,changed || now>=scanAt);
+        }
+        capeCount=keep;
+        if(now>=scanAt || changed){
+            nextCape=1;
+            scanAt=now+8000;
+        }
+    }
+    // Finish each sweep even if the old atlas is still valid.
+    for(int n=0;nextCape && n<192;n++){
+        GLuint id=nextCape++;
+        if(nextCape>16384)nextCape=0;
+        int known=0;
+        for(int i=0;i<capeCount;i++)if(capes[i]==id){known=1;break;}
+        if(known || !matches(id))continue;
+        uploadCape(current,1);
+        if(capeCount<(int)(sizeof capes/sizeof capes[0]))capes[capeCount++]=id;
+        report("Cape texture loaded");
+    }
+    if(!capeCount && !nextCape)nextCape=1;
+    lastFrame=current;
+    applied=wanted;
+}
+
 static void render(void *user,void *display,void *surface) {
     (void)user;(void)display;(void)surface;
     if(!fileName) return;
@@ -187,10 +235,9 @@ static void render(void *user,void *display,void *surface) {
         while(tick>=ends[current]) ++current;
         if(ends[current]-tick<30)nextCheck=now+ends[current]-tick;
     }
-    static long long verifyAt;
     pollTextures(&glint);
     pollTextures(&fire);
-    const int checkCape=!cape || applied!=wanted || lastFrame!=current || now>=verifyAt;
+    const int checkCape=nextCape || applied!=wanted || lastFrame!=current || now>=scanAt;
     if(!checkCape && !glint.next && !fire.next)return;
     GLint old=0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D,&old);
@@ -204,32 +251,7 @@ static void render(void *user,void *display,void *surface) {
     }
     if(glint.next)updateTextures(&glint);
     if(fire.next)updateTextures(&fire);
-    if(!checkCape){glBindTexture(GL_TEXTURE_2D,old);return;}
-    if(!cape || !matches(cape)) {
-        cape=0; applied=-1;
-        static GLuint next=1;
-        // Budget the search across frames. Only Celestial's marked atlas is writable.
-        for(int i=0;i<192;i++) {
-            GLuint id=next++;
-            if(next>16384) next=1;
-            if(matches(id)) { cape=id; break; }
-        }
-    }
-    if(now>=verifyAt) verifyAt=now+1000;
-    if(cape && (wanted!=applied || current!=lastFrame)) {
-        glBindTexture(GL_TEXTURE_2D,cape);
-        if(wanted!=applied) glTexSubImage2D(GL_TEXTURE_2D,0,0,0,W,H,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
-        if(current>=0) {
-            glTexSubImage2D(GL_TEXTURE_2D,0,16,16,160,256,GL_RGBA,GL_UNSIGNED_BYTE,animation[current]);
-            glTexSubImage2D(GL_TEXTURE_2D,0,192,16,160,256,GL_RGBA,GL_UNSIGNED_BYTE,animation[current]);
-        }
-        lastFrame=current;
-        GLint mip=0;
-        glGetTexLevelParameteriv(GL_TEXTURE_2D,1,GL_TEXTURE_WIDTH,&mip);
-        if(mip) glGenerateMipmap(GL_TEXTURE_2D);
-        if(applied!=wanted) report("Cape selection applied");
-        applied=wanted;
-    }
+    if(checkCape)updateCapes(current,now);
     glBindTexture(GL_TEXTURE_2D,old);
 }
 #ifndef TEST_RENDER

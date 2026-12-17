@@ -16,6 +16,51 @@ static void selection(int choice){
     pollTextures(&glint);
 }
 
+static void loadCape(GLuint id,int marked) {
+    static unsigned char atlas[W*H*4];
+    memset(atlas,17,sizeof atlas);
+    if(marked)memcpy(atlas+sizeof atlas-sizeof signature,signature,sizeof signature);
+    glBindTexture(GL_TEXTURE_2D,id);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,W,H,0,GL_RGBA,GL_UNSIGNED_BYTE,atlas);
+}
+
+static void checkCapePixel(GLuint id,int x,int y,int expected){
+    unsigned char sample[4]={0};
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,id,0);
+    glReadPixels(x,y,1,1,GL_RGBA,GL_UNSIGNED_BYTE,sample);
+    assert(glGetError()==GL_NO_ERROR && sample[0]==expected);
+}
+
+static void capeReload(void){
+    GLuint ids[3];
+    glGenTextures(3,ids);
+    memset(pixels,43,sizeof pixels);
+    memcpy(pixels+sizeof pixels-sizeof signature,signature,sizeof signature);
+    wanted=1;
+    loadCape(ids[0],1);
+    updateCapes(-1,1);
+    assert(capeCount==1);
+    checkCapePixel(ids[0],16,16,43);
+    // A new server creates a second copy and resets the first one in place.
+    loadCape(ids[1],1);loadCape(ids[0],1);loadCape(ids[2],0);
+    updateCapes(-1,9000);
+    assert(capeCount==2);
+    for(int i=0;i<2;i++)checkCapePixel(ids[i],16,16,43);
+    memset(animation[0],74,sizeof animation[0]);
+    updateCapes(0,9100);
+    for(int i=0;i<2;i++)for(int x=16;x<=192;x+=176)checkCapePixel(ids[i],x,16,74);
+    // A reused name without the marker must never receive cape pixels.
+    loadCape(ids[0],0);
+    wanted=0;
+    memset(pixels,0,sizeof pixels-sizeof signature);
+    updateCapes(-1,9200);
+    assert(capeCount==1);
+    checkCapePixel(ids[0],16,16,17);
+    checkCapePixel(ids[1],16,16,0);
+    checkCapePixel(ids[2],16,16,17);
+    glDeleteTextures(3,ids);
+}
+
 int main(void){
     EGLDisplay display=eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if(!eglInitialize(display,NULL,NULL))return 77;
@@ -94,6 +139,7 @@ int main(void){
         }
         assert(glGetError()==GL_NO_ERROR);
     }
+    capeReload();
     unlink(status);
     unlink(path);
     puts("Fire and glint changes, reset and unmarked texture preservation passed");

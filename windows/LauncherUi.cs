@@ -19,7 +19,7 @@ partial class Launcher {
         launch=Ui.Button(banner,"▶   Launch game",26,93,145,42,Launch,true);
         attach=Ui.Button(banner,"Attach HUD",182,93,120,42,()=>SetAttached(!attached));
         var library=Ui.Panel(this,28,251,464,290);
-        library.BackColor=Color.FromArgb(21,24,30);
+        library.BackColor=Color.FromArgb(18,22,30);
         var rows=new Panel{BackColor=library.BackColor,AutoScroll=true};
         rows.SetBounds(22,54,420,228);library.Controls.Add(rows);
         int y=0;
@@ -28,11 +28,13 @@ partial class Launcher {
             var b=Ui.Button(rows,tile.Title,0,y,rows.Width-SystemInformation.VerticalScrollBarWidth-4,38,()=>Toggle(i));y+=38;
             if(i==6)launcherStyle=StylePicker(b,b.Width-164,4);
             switches[i]=b;b.TextAlign=ContentAlignment.MiddleLeft;
+            b.Padding=new Padding(34,0,0,0);
             b.FlatAppearance.BorderSize=0;b.BackColor=library.BackColor;
             b.Font=new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel);
             b.FlatAppearance.MouseOverBackColor=Color.FromArgb(29,37,50);
             b.Paint+=(s,e)=>{
                 var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+                Decor.Glyph(g,tile.Title,6,9,tile.Enabled?Color.FromArgb(122,186,255):Color.FromArgb(114,129,155));
                 using(var divider=new Pen(Color.FromArgb(37,42,52)))g.DrawLine(divider,0,0,b.Width,0);
                 using(var fill=new SolidBrush(tile.Enabled?Ui.Blue:Color.FromArgb(57,65,79))){
                     g.FillRectangle(fill,b.Width-28,9,17,21);

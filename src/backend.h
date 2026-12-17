@@ -56,6 +56,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool gameFocused MEMBER gameFocused NOTIFY changed)
     Q_PROPERTY(bool active MEMBER active NOTIFY changed)
     Q_PROPERTY(bool monitoring READ monitoring NOTIFY changed)
+    Q_PROPERTY(QVariantMap glyphs READ glyphs CONSTANT)
     Q_PROPERTY(QVariantList crosshairs READ crosshairs CONSTANT)
     Q_PROPERTY(bool ready READ ready CONSTANT)
 public:
@@ -83,6 +84,7 @@ public:
     Q_INVOKABLE QString toggleTexturePack(const QString &id, bool enable);
     Q_INVOKABLE void openTextureFolder();
     Q_INVOKABLE void launch(int cape, const QString &names, const QString &effects, bool customCrosshair);
+    QVariantMap glyphs() const;
     QVariantList crosshairs() const;
     Q_INVOKABLE bool setCustomCrosshair(bool enabled);
     Q_INVOKABLE QVariantList menuThemes() const;

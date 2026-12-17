@@ -640,12 +640,16 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         auto chooseTheme=[&](int index){
             click(picker->mapToScene(QPointF(140+36*index,28)).toPoint());
         };
-        auto background = [&](int offset,int x=-120) {
+        // Sample the clear space between the navigation glyph and its label.
+        auto background = [&](int offset,int x=-105) {
             const QImage image = menu->grabWindow();
             return image.pixelColor((menuCenter+QPoint(x,offset))*image.devicePixelRatio()).name();
         };
         const auto themes=backend.menuThemes();
         QCOMPARE(themes.size(),6);
+        const auto glyphs=backend.glyphs();
+        for(const auto &name:window->property("names").value<QJSValue>().toVariant().toStringList())
+            QVERIFY2(!glyphs.value(name).toList().isEmpty(),qPrintable(name));
         for(int i=0;i<themes.size();++i){
             chooseTheme(i);
             auto colors=themes.at(i).toMap();

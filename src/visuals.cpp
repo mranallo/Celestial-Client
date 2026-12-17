@@ -46,6 +46,11 @@ QString folder(const QString &base,const QString &kind,const QString &name,const
 }
 }
 
+QVariantMap Backend::glyphs() const {
+    static const auto icons=QJsonDocument::fromJson(resource("glyphs.json")).object().toVariantMap();
+    return icons;
+}
+
 QVariantList Backend::crosshairs() const {
     static const auto styles=QJsonDocument::fromJson(resource("crosshairs.json")).array().toVariantList();
     return styles;

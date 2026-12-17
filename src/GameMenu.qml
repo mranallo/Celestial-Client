@@ -62,13 +62,25 @@ Window {
     component Button: Rectangle {
         id: button
         required property string caption
+        property bool navigation: false
         signal clicked()
         width: 298; height: 48; radius: 9
         color: area.containsMouse ? menu.colors.hover : menu.colors.button
         border.color: area.containsMouse ? menu.colors.accent : menu.colors.line
+        Behavior on color { ColorAnimation { duration: 95 } }
+        Glyph {
+            visible: button.navigation; x: 17; y: 14; name: button.caption
+            ink: area.containsMouse ? "#ffffff" : menu.colors.accent
+        }
+        Glyph {
+            visible: button.navigation; name: "Next"; y: 14
+            x: button.width-(area.containsMouse ? 31 : 36)
+            ink: area.containsMouse ? "#ffffff" : menu.colors.muted
+            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+        }
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: button.navigation ? 53 : (button.width-width)/2
             text: button.caption; color: area.containsMouse ? "#ffffff" : "#e2e9f5"
         }
         MouseArea {
@@ -107,16 +119,41 @@ Window {
             anchors.horizontalCenterOffset: Math.max(0,300-parent.width/2)
             anchors.verticalCenterOffset: -33
             color: menu.colors.surface; radius: 18; border.color: menu.colors.border
-            Image { anchors.horizontalCenter: parent.horizontalCenter; y: 22; width: 34; height: 34; source: menu.colors.logo || "qrc:/celestial.svg" }
+            Canvas {
+                width: parent.width; height: 66
+                property color accent: menu.colors.accent
+                onAccentChanged: requestPaint()
+                onPaint: {
+                    const c=getContext("2d")
+                    c.clearRect(0,0,width,height)
+                    c.strokeStyle=accent; c.fillStyle=accent
+                    c.save(); c.translate(175,38); c.rotate(-0.28)
+                    c.globalAlpha=0.52; c.lineWidth=1
+                    c.beginPath(); c.ellipse(-39,-10,78,20); c.stroke()
+                    c.globalAlpha=1; c.beginPath(); c.arc(38,2,2.4,0,2*Math.PI); c.fill()
+                    c.restore()
+                    for (const stars of [[[20,49],[47,28],[78,38],[92,20],[123,33]],
+                                         [[230,42],[251,29],[278,38],[307,16],[333,33]]]) {
+                        c.globalAlpha=0.32; c.beginPath()
+                        for (const [x,y] of stars) c.lineTo(x,y)
+                        c.stroke()
+                        for (const [x,y] of stars) {
+                            c.globalAlpha=0.9; c.beginPath(); c.arc(x,y,1.7,0,2*Math.PI); c.fill()
+                        }
+                    }
+                    c.globalAlpha=1
+                }
+            }
+            Image { anchors.horizontalCenter: parent.horizontalCenter; y: 21; width: 34; height: 34; source: menu.colors.logo || "qrc:/celestial.svg" }
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter; y: 64; font.pixelSize: 23
                 text: "Celestial Menu"
             }
             Column {
                 visible: menu.page === 0; x: 26; y: 111; spacing: 10
-                Button { caption: "Modules"; onClicked: menu.page = 1 }
-                Button { caption: "Layout"; onClicked: menu.page = 2 }
-                Button { caption: "Cosmetics"; onClicked: menu.page = 3 }
+                Button { navigation: true; caption: "Modules"; onClicked: menu.page = 1 }
+                Button { navigation: true; caption: "Layout"; onClicked: menu.page = 2 }
+                Button { navigation: true; caption: "Cosmetics"; onClicked: menu.page = 3 }
             }
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter

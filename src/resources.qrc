@@ -15,6 +15,8 @@
         <file alias="Celestial-Eclipse.mcpack">../assets/Celestial-Eclipse.mcpack</file>
         <file>GameMenu.qml</file>
         <file alias="visuals/themes.json">../assets/visuals/themes.json</file>
+        <file alias="visuals/glyphs.json">../assets/visuals/glyphs.json</file>
+        <file>Glyph.qml</file>
         <file>Music.qml</file>
         <file alias="visuals/blocks/fire_0.png">../assets/visuals/blocks/fire_0.png</file>
         <file alias="visuals/blocks/fire_0_placeholder.png">../assets/visuals/blocks/fire_0_placeholder.png</file>

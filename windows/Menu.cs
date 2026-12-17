@@ -166,11 +166,12 @@ partial class Launcher {
         Page("home",474,410);
         ThemePicker(124,354,Home);
         var p=Ui.Panel(gameMenu,124,0,350,344,menuTheme);
-        Ui.Logo(p,158,22,34);
+        p.Paint+=(s,e)=>Decor.Sky(e.Graphics,menuTheme.Accent);
+        Ui.Logo(p,158,21,34);
         Ui.Text(p,"Celestial Menu",0,58,350,38,23,true);
-        Ui.Button(p,"Modules",26,111,298,48,()=>Modules(0));
-        Ui.Button(p,"Layout",26,169,298,48,()=>Edit(-1));
-        Ui.Button(p,"Cosmetics",26,227,298,48,Wardrobe);
+        Decor.Navigation(Ui.Button(p,"Modules",26,111,298,48,()=>Modules(0)),menuTheme);
+        Decor.Navigation(Ui.Button(p,"Layout",26,169,298,48,()=>Edit(-1)),menuTheme);
+        Decor.Navigation(Ui.Button(p,"Cosmetics",26,227,298,48,Wardrobe),menuTheme);
         Ui.Text(p,"K or Esc to close",0,300,350,26,12,true).ForeColor=menuTheme.Muted;
         var note=Ui.Button(gameMenu,"♫",0,112,104,120,OpenMusic);
         note.FlatAppearance.BorderSize=0;note.BackColor=note.FlatAppearance.MouseOverBackColor=Color.Magenta;

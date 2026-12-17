@@ -17,7 +17,7 @@ ApplicationWindow {
     height: 624
     minimumWidth: 520
     minimumHeight: 624
-    color: "#0d0f13"
+    color: "#090c12"
     Material.theme: Material.Dark
     Material.accent: "#539aff"
     Settings {
@@ -75,7 +75,7 @@ ApplicationWindow {
         color: "#939fb3"; font.pixelSize: 12
     }
     component Panel: Rectangle {
-        radius: 14; color: "#15181e"; border.color: "#282f3a"
+        radius: 14; color: "#12161e"; border.color: "#28354a"
     }
     component Action: Rectangle {
         id: action
@@ -85,6 +85,7 @@ ApplicationWindow {
         height: 42; width: 160; radius: 9
         color: primary ? (hot.containsMouse ? "#629fff" : "#347ef2") : hot.containsMouse ? "#27364c" : "#1b2534"
         border.color: primary ? "#75adff" : "#354865"
+        Behavior on color { ColorAnimation { duration: 110 } }
         Txt { anchors.centerIn: parent; text: action.caption; font.bold: true; font.pixelSize: 13 }
         MouseArea { id: hot; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: action.clicked() }
     }
@@ -274,7 +275,15 @@ ApplicationWindow {
                 visible: !libraryPanel.packs
                 x: 22; y: 54; width: 420; height: 228; clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOn }
+                ScrollBar.vertical: ScrollBar {
+                    id: scroll
+                    policy: ScrollBar.AlwaysOn; width: 10; padding: 2
+                    background: Item {}
+                    contentItem: Rectangle {
+                        radius: 3; implicitWidth: 6
+                        color: scroll.pressed || scroll.hovered ? "#72b6ff" : "#354967"
+                    }
+                }
                 model: win.names
                 delegate: Item {
                     id: moduleRow
@@ -283,13 +292,21 @@ ApplicationWindow {
                     property bool checked: !!(prefs.modules & (1<<index))
                     width: moduleList.width-18; height: 38
                     Rectangle { width: parent.width; height: 1; color:"#252a34" }
-                    Txt { y: 10; text: moduleRow.modelData }
+                    Rectangle {
+                        anchors.fill: parent; anchors.margins: 1; radius: 6
+                        color: rowHit.containsMouse ? "#1b293f" : "transparent"
+                    }
+                    Glyph { x: 6; y: 9; name: moduleRow.modelData; ink: moduleRow.checked ? "#7abaff" : "#72819b" }
+                    Txt { x: 39; y: 10; text: moduleRow.modelData; color: moduleRow.checked ? "#edf5ff" : "#a3b1c9" }
                     Rectangle {
                         anchors.right: parent.right; y: 9; width: 38; height: 21; radius: 11
                         color: moduleRow.checked ? "#397fef" : "#39414f"
-                        Rectangle { x: moduleRow.checked ? 20 : 3; y: 3; width: 15; height: 15; radius: 8; color:"white" }
+                        Rectangle {
+                            x: moduleRow.checked ? 20 : 3; y: 3; width: 15; height: 15; radius: 8; color:"white"
+                            Behavior on x { NumberAnimation { duration: 110 } }
+                        }
                     }
-                    MouseArea { anchors.fill: parent; cursorShape:Qt.PointingHandCursor; onClicked: prefs.toggleModule(moduleRow.index) }
+                    MouseArea { id: rowHit; anchors.fill: parent; hoverEnabled: true; cursorShape:Qt.PointingHandCursor; onClicked: prefs.toggleModule(moduleRow.index) }
                     Loader {
                         active: moduleRow.index === 6; x: parent.width-154; y: 4
                         sourceComponent: CrosshairPicker { colors: win.menuColors; settings: prefs }
