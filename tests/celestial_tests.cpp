@@ -13,6 +13,23 @@
 class Tests : public QObject {
     Q_OBJECT
 private slots:
+    void serverHistory(){
+        QTemporaryDir history;
+        QDir dir(history.path());
+        QVERIFY(!Backend::latestServerJoin(dir,100));
+        QFile file(dir.filePath("profile.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"entries":[{"displayName":"Mineville 3PP","target":{"type":"Experience"},"lastSuccessfulJoinTimeEpochSeconds":120},{"target":{"type":"LocalWorld"},"lastSuccessfulJoinTimeEpochSeconds":110}]})");
+        file.close();
+        bool lower=false;
+        QVERIFY(Backend::latestServerJoin(dir,100,&lower));
+        QVERIFY(lower);
+        QVERIFY(!Backend::latestServerJoin(dir,121));
+        QVERIFY(file.open(QIODevice::WriteOnly|QIODevice::Truncate));
+        file.write(R"({"entries":[{"target":{"type":"Server"},"lastSuccessfulJoinTimeEpochSeconds":120},{"target":{"type":"LocalWorld"},"lastSuccessfulJoinTimeEpochSeconds":130}]})");
+        file.close();
+        QVERIFY(!Backend::latestServerJoin(dir,100));
+    }
     void texturePacks() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
@@ -802,6 +819,55 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
         QTRY_VERIFY(faces->y()<76);
         click(center+QPoint(0,78));
         QTRY_VERIFY(!menu->isVisible());
+        auto line=overlay->findChild<QQuickItem *>("prankLine");
+        QVERIFY(line);
+        QCOMPARE(line->x(),0.0);
+        QCOMPARE(line->y(),0.0);
+        QCOMPARE(line->width(),qMin(overlay->width(),qMax(268,qCeil(overlay->width()*0.4))));
+        QVERIFY(!line->property("server").toBool());
+        QVERIFY(line->height()<overlay->height()/2);
+        QTest::qWait(1800);
+        QCOMPARE(line->property("shown").toInt(),0);
+        QTRY_VERIFY(!line->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(line,"start",Q_ARG(QVariant,QVariant(true))));
+        QVERIFY(line->height()>=overlay->height()/2);
+        QCOMPARE(line->property("color").value<QColor>(),QColor(0,0,0,179));
+        auto column=line->childItems().first();
+        auto first=column->childItems().first();
+        QCOMPARE(first->property("text").toString(),QString("<lightwave076483> I tried to hack"));
+        QCOMPARE(line->property("shown").toInt(),0);
+        QTest::qWait(1250);
+        QCOMPARE(line->property("shown").toInt(),0);
+        QTRY_VERIFY_WITH_TIMEOUT(line->property("shown").toInt()>=1,600);
+        QTRY_VERIFY(line->property("shown").toInt()>=19);
+        bool foundTimmy=false;
+        for(auto item:column->childItems())
+            if(item->property("text").toString()=="<LittleTimmy36678> I wike twurles")foundTimmy=true;
+        QVERIFY(foundTimmy);
+        QTRY_COMPARE(line->property("shown").toInt(),30);
+        QVERIFY(column->height()<=line->height()-8);
+        QVERIFY(line->property("firstRow").toInt()>0);
+        QTRY_VERIFY(column->opacity()<1);
+        QCOMPARE(line->opacity(),1.0);
+        QTRY_VERIFY(column->opacity()==0);
+        QTRY_VERIFY(!line->isVisible());
+        const int classicPixels=line->property("pixels").toInt();
+        QVERIFY(QMetaObject::invokeMethod(line,"start",Q_ARG(QVariant,QVariant(QString("mineville")))));
+        QVERIFY(line->y()>overlay->height()/3);
+        QCOMPARE(line->height(),qCeil(overlay->height()*0.30));
+        QCOMPARE(line->property("color").value<QColor>().alpha(),0);
+        QVERIFY(line->property("pixels").toInt()>classicPixels);
+        auto ranks=line->property("ranks").value<QJSValue>().toVariant().toList();
+        QCOMPARE(ranks.size(),6);
+        QSet<int> unique;
+        for(auto rank:ranks){
+            QVERIFY(rank.toInt()>0 && rank.toInt()<=30);
+            unique.insert(rank.toInt());
+        }
+        QCOMPARE(unique.size(),6);
+        QTRY_VERIFY(column->y()>4);
+        QTRY_COMPARE_WITH_TIMEOUT(line->property("shown").toInt(),30,8500);
+        QTRY_VERIFY(column->opacity()==0);
         QMetaObject::invokeMethod(menu,"openMenu");
         QTRY_VERIFY(menu->isExposed());
         click(menuCenter-QPoint(0,37));

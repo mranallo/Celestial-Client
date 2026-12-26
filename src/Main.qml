@@ -99,7 +99,133 @@ ApplicationWindow {
         height: Screen.height
         visible: (backend.gameFocused || backend.active) && !menu.visible
         Component.onCompleted: backend.configure(overlay, false)
-        Hud { colors: win.menuColors; visible: backend.active; anchors.fill: parent; settings: prefs; track: menu.track; progress: menu.progress }
+        Hud { chatArea: prankLine; colors: win.menuColors; visible: backend.active; anchors.fill: parent; settings: prefs; track: menu.track; progress: menu.progress }
+        Rectangle {
+            id: prankLine
+            objectName: "prankLine"
+            readonly property string message: "I tried to hack"
+            readonly property var replies: [
+                "lol self report", "Reported!!!1", "bro WHAT", "caught in 4K", "nice confession",
+                "LMAOOO", "did he just", "in public chat???", "no way", "clip that",
+                "LOL", "wrong chat bro", "screenshotted", "why would u type that", "actually wild",
+                "gg", "wait what happened", "scroll up", "I wike twurles", "timmy???",
+                "same timmy", "back to the game pls", "im crying", "who gave him a keyboard", "bro hit send",
+                "HAHA", "chat is moving so fast", "turtles are cool tho", "what a lobby", "anyway gg"]
+            property var players: []
+            property int shown: 0
+            readonly property int rowHeight: Math.ceil(pixels*1.35)
+            readonly property int capacity: Math.max(1,Math.floor((height-8)/rowHeight))
+            readonly property int firstRow: Math.max(0,shown+1-capacity)
+            property bool server: false
+            property bool lower: false
+            readonly property var ranks: [1,2,10,18,29,30]
+            clip: lower
+            FontLoader { id: gridFont; source: "qrc:/chat-grid.ttf" }
+            function start(session) {
+                shown = 0
+                server = !!session
+                lower = session === "mineville"
+                const pool = [
+                "VoidToast", "BirchBandit", "PearlPuff", "BedBug", "SneakySpud",
+                "FrostByte", "MossFox", "BlockYak", "SkyPickle", "CreeperFan",
+                "MoonMoth", "AquaDuck", "DirtHut", "RedPanda", "TinySlime",
+                "CoralCat", "EchoBat", "LimeLlama", "QuartzKid", "StarWolf",
+                "BlueAxolotl", "AshBee", "LeafHopper", "GoldGoat", "CloudCub",
+                "EnderOwl", "StoneSeal", "SnowNoodle", "InkSquid", "BrickBunny"]
+                const names = ["lightwave076483"]
+                for (let i=1; server && i<=replies.length; ++i)
+                    names.push(i===19 ? "LittleTimmy36678" : pool.splice(Math.floor(Math.random()*pool.length),1)[0]+Math.floor(Math.random()*100))
+                players = names
+                chatSequence.restart()
+            }
+            // Bedrock's classic HUD anchors chat at the upper left.
+            readonly property int pixels: lower ? Math.max(12,Math.min(60,Math.round(parent.height/27),Math.floor((width-20)/14))) : Math.max(12, Math.min(28, Math.round(parent.height/48), Math.floor((width-10)/20)))
+            x: 0
+            y: lower ? Math.round(parent.height-height-50*Math.max(1,Math.floor(Math.min(parent.width/320,parent.height/240)))) : 0
+            width: Math.min(parent.width, Math.max(268,Math.ceil(parent.width*0.4)))
+            height: lower ? Math.ceil(parent.height*0.30) : server ? Math.ceil(parent.height/2) : rowHeight+8
+            color: lower ? "transparent" : "#b3000000"
+            visible: backend.active && chatSequence.running
+            Column {
+                id: lines
+                x: 8; y: prankLine.lower ? parent.height-height-4 : 4; width: parent.width-16
+                Repeater {
+                    model: !prankLine.lower && prankLine.players.length ? Math.min(prankLine.capacity,prankLine.shown+1) : 0
+                    Text {
+                        required property int index
+                        readonly property int row: prankLine.firstRow+index
+                        objectName: "prankMessage"+row
+                        width: lines.width; height: prankLine.rowHeight
+                        textFormat: Text.PlainText; color: "white"
+                        font.family: "monospace"; font.pixelSize: prankLine.pixels
+                        verticalAlignment: Text.AlignVCenter
+                        fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9
+                        style: Text.Raised; styleColor: "#383838"
+                        text: "<"+prankLine.players[row]+"> "+(row ? (prankLine.replies[row-1] || "") : prankLine.message)
+                    }
+                }
+                // Keep a fixed pixel size. Continuations start at the left edge.
+                Repeater {
+                    model: prankLine.lower && prankLine.players.length ? Math.min(prankLine.capacity,prankLine.shown+1) : 0
+                    delegate: Item {
+                        required property int index
+                        readonly property int row: prankLine.firstRow+index
+                        readonly property int rank: prankLine.ranks.indexOf(row)
+                        readonly property bool gold: rank>=0 && rank%2===1
+                        readonly property color tint: gold ? "#ffb529" : "#ff5055"
+                        readonly property string body: row ? (prankLine.replies[row-1] || "") : prankLine.message
+                        readonly property string markup: (rank<0 ? "" : "&nbsp;".repeat(10))
+                            + "<font color='"+tint+"'>"+prankLine.players[row]+"</font> "+body
+                        width: lines.width
+                        height: Math.max(1,front.lineCount)*prankLine.rowHeight
+                        Text {
+                            x: Math.max(1,Math.round(prankLine.pixels/10)); y: x
+                            width: parent.width-x; textFormat: Text.StyledText
+                            text: parent.markup.replace(parent.tint.toString(),parent.gold?"#583300":"#561020")
+                            color: "#393939"; font: front.font; wrapMode: Text.Wrap
+                            lineHeightMode: Text.FixedHeight; lineHeight: prankLine.rowHeight
+                        }
+                        Text {
+                            id: front
+                            width: parent.width-Math.max(1,Math.round(prankLine.pixels/10))
+                            textFormat: Text.StyledText; text: parent.markup
+                            color: "white"; font.family: gridFont.name; font.pixelSize: prankLine.pixels
+                            wrapMode: Text.Wrap; lineHeightMode: Text.FixedHeight; lineHeight: prankLine.rowHeight
+                        }
+                        Rectangle {
+                            objectName: "demigodBadge"
+                            visible: parent.rank>=0
+                            width: Math.round(prankLine.pixels*3.7); height: Math.round(prankLine.pixels*0.86)
+                            y: Math.round(prankLine.pixels*0.08)
+                            color: parent.gold ? "#ffb529" : "#ec3046"
+                            Rectangle {
+                                anchors.bottom: parent.bottom; width: parent.width; height: parent.height*0.17
+                                color: "#44000000"
+                            }
+                            Text {
+                                anchors.centerIn: parent; text: "DEMIGOD"
+                                font.family: gridFont.name; font.pixelSize: Math.round(prankLine.pixels*0.8)
+                                color: "white"; style: Text.Raised; styleColor: "#66000000"
+                            }
+                        }
+                    }
+                }
+            }
+            SequentialAnimation {
+                id: chatSequence
+                NumberAnimation { target: lines; property: "opacity"; to: 1; duration: 0 }
+                PauseAnimation { duration: prankLine.server ? 1500 : 0 }
+                ScriptAction { script: if (prankLine.server) prankLine.shown = 1 }
+                SequentialAnimation {
+                    loops: prankLine.server ? prankLine.replies.length-1 : 0
+                    PauseAnimation { duration: 200 }
+                    ScriptAction { script: prankLine.shown++ }
+                }
+                PauseAnimation { duration: 2400 }
+                NumberAnimation { target: lines; property: "opacity"; to: 0; duration: 400 }
+            }
+            Connections { target: menu; function onPrankDismissed() { prankLine.start(backend.serverSession()) } }
+        }
         Image {
             objectName: "celestialWatermark"
             source: "qrc:/celestial.svg"

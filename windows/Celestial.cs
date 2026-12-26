@@ -56,7 +56,7 @@ partial class Hud:Form {
         }
     }
     protected override void Dispose(bool disposing){
-        if(disposing){menuLogo.Dispose();gameLogo.Dispose();}
+        if(disposing){gridFont.Dispose();Marshal.FreeCoTaskMem(gridData);gridData=IntPtr.Zero;chatShade.Dispose();menuLogo.Dispose();gameLogo.Dispose();}
         base.Dispose(disposing);
     }
     public Action<bool> Finish;
@@ -72,6 +72,7 @@ partial class Hud:Form {
         FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true;
         StartPosition=FormStartPosition.Manual; DoubleBuffered=true;
         BackColor=TransparencyKey=Color.Magenta;
+        VisibleChanged+=(s,e)=>{if(!Visible && !chatShade.IsDisposed)chatShade.Hide();};
         InitTools();
         MouseDown+=(s,e)=>{
             if(!Editing)return;
@@ -133,17 +134,174 @@ partial class Hud:Form {
         if(!Visible)Show();
         Invalidate();
     }
+    readonly Stopwatch prankLine=new Stopwatch();
+    readonly Random prankRandom=new Random();
+    const int ReplyDelay=1500, ReplyInterval=200;
+    readonly string[] replies={
+                "lol self report", "Reported!!!1", "bro WHAT", "caught in 4K", "nice confession",
+                "LMAOOO", "did he just", "in public chat???", "no way", "clip that",
+                "LOL", "wrong chat bro", "screenshotted", "why would u type that", "actually wild",
+                "gg", "wait what happened", "scroll up", "I wike twurles", "timmy???",
+                "same timmy", "back to the game pls", "im crying", "who gave him a keyboard", "bro hit send",
+                "HAHA", "chat is moving so fast", "turtles are cool tho", "what a lobby", "anyway gg"};
+    bool serverReplies,lowerChat;
+    readonly System.Drawing.Text.PrivateFontCollection gridFont=new System.Drawing.Text.PrivateFontCollection();
+    IntPtr gridData;
+    Font ChatFont(int pixels){
+        if(!lowerChat)return new Font("Consolas",pixels,FontStyle.Regular,GraphicsUnit.Pixel);
+        if(gridData==IntPtr.Zero){
+            using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("chat-grid.ttf"))
+            using(var reader=new BinaryReader(stream)){
+                var bytes=reader.ReadBytes((int)stream.Length);
+                gridData=Marshal.AllocCoTaskMem(bytes.Length);
+                Marshal.Copy(bytes,0,gridData,bytes.Length);
+                gridFont.AddMemoryFont(gridData,bytes.Length);
+            }
+        }
+        using(var family=gridFont.Families[0])return new Font(family,pixels,FontStyle.Regular,GraphicsUnit.Pixel);
+    }
+    int ChatDuration=>(serverReplies?ReplyDelay+(replies.Length-1)*ReplyInterval:0)+2400+400;
+    string[] prankPlayers;
+    public void ShowPrankLine(bool server,bool lower){
+        lowerChat=server && lower;
+        serverReplies=server;
+        var pool=new List<string>{
+                "VoidToast", "BirchBandit", "PearlPuff", "BedBug", "SneakySpud",
+                "FrostByte", "MossFox", "BlockYak", "SkyPickle", "CreeperFan",
+                "MoonMoth", "AquaDuck", "DirtHut", "RedPanda", "TinySlime",
+                "CoralCat", "EchoBat", "LimeLlama", "QuartzKid", "StarWolf",
+                "BlueAxolotl", "AshBee", "LeafHopper", "GoldGoat", "CloudCub",
+                "EnderOwl", "StoneSeal", "SnowNoodle", "InkSquid", "BrickBunny"};
+        prankPlayers=new string[server?replies.Length+1:1];
+        prankPlayers[0]="lightwave076483";
+        for(int i=1;i<prankPlayers.Length;i++){
+            if(i==19){prankPlayers[i]="LittleTimmy36678";continue;}
+            int pick=prankRandom.Next(pool.Count);
+            prankPlayers[i]=pool[pick]+prankRandom.Next(100);
+            pool.RemoveAt(pick);
+        }
+        prankLine.Restart();Invalidate();
+    }
+    // The HUD uses a color key. A separate click-through window lets only
+    // the chat background blend with the game, leaving the text opaque.
+    sealed class ChatShade:Form {
+        [DllImport("user32.dll")]
+        static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+        public ChatShade(){
+            FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
+            StartPosition=FormStartPosition.Manual;BackColor=Color.Black;Opacity=0.7;
+        }
+        protected override bool ShowWithoutActivation=>true;
+        protected override CreateParams CreateParams {
+            get{var cp=base.CreateParams;cp.ExStyle|=0x08080020;return cp;}
+        }
+        public void Behind(Form hud,Rectangle rect){
+            if(Visible && Bounds==rect)return;
+            Bounds=rect;
+            if(!Visible)Show();
+            SetWindowPos(Handle,hud.Handle,0,0,0,0,0x0013); // No move, resize or activation.
+        }
+    }
+    readonly ChatShade chatShade=new ChatShade();
+    static readonly int[] DemigodRows={1,2,10,18,29,30};
+    void DrawMineville(Graphics g,Rectangle box,int pixels,int row,int shown,int intensity,Font font){
+        using(var badgeFont=new Font(font.FontFamily,(float)Math.Round(pixels*.8),GraphicsUnit.Pixel))
+        using(var format=StringFormat.GenericTypographic){
+            format.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
+            g.SetClip(box);
+            int depth=Math.Max(1,(int)Math.Round(pixels*.1));
+            float left=box.Left+8,right=box.Right-8-depth,bottom=box.Bottom-4;
+            Color Fade(int r,int green,int b)=>Color.FromArgb(r*intensity/255,green*intensity/255,b*intensity/255);
+            void Print(string text,Font face,float x,float y,Color ink){
+                using(var shade=new SolidBrush(Color.FromArgb(ink.R/4,ink.G/4,ink.B/4)))
+                using(var brush=new SolidBrush(ink)){
+                    g.DrawString(text,face,shade,x+depth,y+depth,format);
+                    g.DrawString(text,face,brush,x,y,format);
+                }
+            }
+            float Measure(string text)=>g.MeasureString(text,font,PointF.Empty,format).Width;
+            float gap=Measure(" ");
+            for(int i=shown;i>=0 && bottom>box.Top;i--){
+                int rank=Array.IndexOf(DemigodRows,i);
+                bool gold=rank>=0 && rank%2==1;
+                var tint=gold?Fade(255,181,41):Fade(255,80,85);
+                float start=left+(rank<0?0:4*pixels);
+                float x=start+Measure(prankPlayers[i])+gap;
+                var words=(i==0?"I tried to hack":replies[i-1]).Split(' ');
+                var runs=new List<(string text,float x,int line)>();
+                int line=0;
+                foreach(var word in words){
+                    float width=Measure(word);
+                    if(x+width>right){line++;x=left;}
+                    runs.Add((word,x,line));
+                    x+=width+gap;
+                }
+                bottom-=row*(line+1);
+                if(rank>=0){
+                    using(var fill=new SolidBrush(gold?Fade(255,181,41):Fade(236,48,70)))
+                        g.FillRectangle(fill,left,bottom+pixels*.08f,pixels*3.7f,pixels*.86f);
+                    Print("DEMIGOD",badgeFont,left+pixels*.15f,bottom+pixels*.09f,Fade(255,255,255));
+                }
+                Print(prankPlayers[i],font,start,bottom,tint);
+                foreach(var run in runs)Print(run.text,font,run.x,bottom+row*run.line,Fade(255,255,255));
+            }
+        }
+    }
+    void DrawPrankLine(Graphics g,Rectangle box,int pixels,int row,int ms){
+        const string message="I tried to hack";
+        int intensity=Math.Min(255,(ChatDuration-ms)*255/400);
+        var state=g.Save();
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+        using(var font=ChatFont(pixels))
+        using(var ink=new SolidBrush(Color.FromArgb(intensity,intensity,intensity)))
+        using(var shadow=new SolidBrush(Color.FromArgb(intensity/5,intensity/5,intensity/5)))
+        using(var format=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap}){
+            int shown=!serverReplies || ms<ReplyDelay?0:Math.Min(replies.Length,1+(ms-ReplyDelay)/ReplyInterval);
+            if(lowerChat){
+                DrawMineville(g,box,pixels,row,shown,intensity,font);
+                g.Restore(state);
+                return;
+            }
+            int first=Math.Max(0,shown+1-Math.Max(1,(box.Height-8)/row));
+            for(int i=first;i<=shown;i++){
+                var text="<"+prankPlayers[i]+"> "+(i==0?message:replies[i-1]);
+                var y=box.Y+4+row*(i-first);
+                var bounds=new RectangleF(box.X+8,y,box.Width-16,row);
+                var offset=bounds;offset.Offset(1,1);
+                float width=g.MeasureString(text,font).Width;
+                using(var fit=width>bounds.Width?new Font(font.FontFamily,font.Size*bounds.Width/width,FontStyle.Regular,GraphicsUnit.Pixel):null){
+                    g.DrawString(text,fit??font,shadow,offset,format);
+                    g.DrawString(text,fit??font,ink,bounds,format);
+                }
+            }
+        }
+        g.Restore(state);
+    }
     protected override void OnPaint(PaintEventArgs e) {
         var g=e.Graphics;
         if(!Editing && menuOnly){
+            chatShade.Hide();
             if(compactLogo)g.DrawImageUnscaled(gameLogo,Width-gameLogo.Width-16,16);
             else g.DrawImageUnscaled(menuLogo,22,22);
             return;
+        }
+        int ms=(int)prankLine.ElapsedMilliseconds;
+        if(ms>=ChatDuration)prankLine.Reset();
+        int chatWidth=Math.Min(Width,Math.Max(268,(int)Math.Ceiling(Width*0.4)));
+        int pixels=Math.Max(12,Math.Min(28,Math.Min((Height+24)/48,(chatWidth-18)/20)));
+        if(lowerChat)pixels=Math.Max(12,Math.Min(60,Math.Min((Height+13)/27,(chatWidth-20)/14)));
+        int row=(int)Math.Ceiling(pixels*1.35);
+        var chat=!Editing && prankLine.IsRunning
+            ?new Rectangle(0,0,chatWidth,serverReplies?(Height+1)/2:row+8):Rectangle.Empty;
+        if(lowerChat && !chat.IsEmpty){
+            chat.Height=(int)Math.Ceiling(Height*0.30);
+            chat.Y=Height-chat.Height-50*Math.Max(1,Math.Min(Width/320,Height/240));
         }
         for(int order=0;order<Tiles.Length;order++) {
             int i=!Editing?order:order==Tiles.Length-1?selected:order>=selected?order+1:order;
             var t=Tiles[i];if(!Editing&&!t.Enabled)continue;
             var box=t.Box(Size);
+            if(chat.IntersectsWith(box))continue;
             if(i==5){
                 var track=Playing?.Invoke() ?? (Editing?Track.For("sweden.ogg"):null);
                 track?.Draw(g,box,Theme,SongProgress?.Invoke()??0);
@@ -191,6 +349,11 @@ partial class Hud:Form {
             }
             if(Editing)DrawFrame(g,i);
         }
+        if(!chat.IsEmpty && Visible){
+            if(lowerChat)chatShade.Hide();
+            else chatShade.Behind(this,RectangleToScreen(chat));
+            DrawPrankLine(g,chat,pixels,row,ms);
+        }else if(chatShade.Visible)chatShade.Hide();
         if(!Editing)g.DrawImageUnscaled(gameLogo,Width-gameLogo.Width-16,16);
     }
 }

@@ -67,6 +67,8 @@ public:
     ~Backend();
     bool monitoring() const { return timer.isActive(); }
     bool ready() const { return !program.isEmpty(); }
+    static bool latestServerJoin(const QDir &history,qint64 since,bool *lower=nullptr);
+    Q_INVOKABLE QString serverSession() const;
     Q_INVOKABLE QString gameVersion() const;
     Q_INVOKABLE int memoryUsage() const;
     Q_INVOKABLE QVariantMap musicLibrary() const;
@@ -112,6 +114,7 @@ private:
     struct Input;
     Input *input = nullptr;
     void sample();
+    qint64 sessionStart=0;
     QString status, program;
     int keys=0,left=0,right=0,fps=-1,peak=0,seconds=0;
     bool active=false, gameFocused=false, worldPanel=false;

@@ -9,6 +9,7 @@ Window {
     required property var names
     readonly property var track: music.track
     readonly property real progress: music.progress
+    signal prankDismissed()
     property int page: 0
     property bool closingKeyDown: false
     title: "Celestial Menu"
@@ -298,7 +299,7 @@ Window {
                 visible: menu.page === 7
                 anchors.horizontalCenter: parent.horizontalCenter; y: 176; width: 180
                 caption: "Dismiss"
-                onClicked: menu.hide()
+                onClicked: { menu.hide(); menu.prankDismissed() }
             }
         }
         Modules {

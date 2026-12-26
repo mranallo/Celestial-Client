@@ -5,6 +5,8 @@
 #include "backend.h"
 #include "visuals.h"
 #include <QJsonDocument>
+#include <QJsonArray>
+#include <QDateTime>
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <QProcess>
@@ -53,6 +55,7 @@ struct Backend::Input {
 };
 
 Backend::Backend() {
+    sessionStart=QDateTime::currentSecsSinceEpoch();
     program = qEnvironmentVariable("CELESTIAL_LAUNCHER");
     if (program.isEmpty()) program = QStandardPaths::findExecutable("mcpelauncher-client");
     if (!QFileInfo(program).isExecutable()) program.clear();
@@ -138,6 +141,7 @@ void Backend::launch(int cape, const QString &names, const QString &effects, boo
     env.insert("GLFW_PLATFORM","x11");
     p.setProcessEnvironment(env);
     if (p.startDetached()) {
+        sessionStart=QDateTime::currentSecsSinceEpoch();
         monitor(true);
         if (!optionsOk) { status="Could not apply camera settings. Check Bedrock options."; emit changed(); }
         else if (!live) { status = "Could not update cape or visual effects. Check Global Resources."; emit changed(); }
@@ -345,4 +349,35 @@ QVariantMap Backend::trackCatalog() const {
                 {"cover","qrc:/covers/"+fields[3]+".jpg"}});
     }
     return catalog;
+}
+
+bool Backend::latestServerJoin(const QDir &history,qint64 since,bool *lower) {
+    if(lower)*lower=false;
+    qint64 latest=0;
+    bool server=false;
+    for(const auto &name:history.entryList({"*.json"},QDir::Files|QDir::NoSymLinks)){
+        QFile file(history.filePath(name));
+        if(!file.open(QIODevice::ReadOnly) || file.size()>1048576)return false;
+        const auto entries=QJsonDocument::fromJson(file.readAll()).object().value("entries");
+        if(!entries.isArray())return false;
+        for(const auto &entry:entries.toArray()){
+            const auto item=entry.toObject();
+            const auto time=item["lastSuccessfulJoinTimeEpochSeconds"].toInteger();
+            if(time<since || time<latest)continue;
+            const auto type=item["target"].toObject().value("type").toString();
+            server=time>latest && (type=="Experience" || type=="Server" || type=="ExternalServer" || type=="FeaturedServer");
+            const auto name=item["displayName"].toString().toLower();
+            if(lower)*lower=server && (name.contains("mineville") || name.contains("zeqa") ||
+                item["target"].toObject().value("experienceId").toString()=="99ba16bb-2576-44b9-b9d6-50a85f43e6ad");
+            latest=time;
+        }
+    }
+    return server && latest<=QDateTime::currentSecsSinceEpoch();
+}
+
+QString Backend::serverSession() const {
+    const auto data=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    bool lower=false;
+    if(!latestServerJoin(QDir(data+"/mcpelauncher/games/com.mojang/minecraftpe/recentlyPlayed"),sessionStart,&lower))return {};
+    return lower?"mineville":"server";
 }

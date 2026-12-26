@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: hud
+    property Item chatArea: null
     required property var settings
     property var track: null
     property real progress: 0
@@ -46,7 +47,10 @@ Item {
             readonly property var entry: hud.positions[index] || ({})
             readonly property bool shown: !!(hud.settings.modules & (1 << index))
             readonly property bool chosen: hud.editing && hud.selected === index
-            visible: hud.editing || (shown && (index !== 5 || !!hud.track))
+            readonly property bool underChat: !!hud.chatArea && hud.chatArea.visible
+                && x < hud.chatArea.x + hud.chatArea.width && y < hud.chatArea.y + hud.chatArea.height
+                && x + width*scale > hud.chatArea.x && y + height*scale > hud.chatArea.y
+            visible: hud.editing || (!underChat && shown && (index !== 5 || !!hud.track))
             opacity: shown ? 1 : 0.52
             z: chosen ? 1 : 0
             width: widget.width; height: widget.height

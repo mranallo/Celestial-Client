@@ -212,7 +212,7 @@ partial class Launcher {
         var faces=Ui.Text(panel,"🤣  🤣  🤣",0,88,440,64,46,true);
         var emoji=new Font("Segoe UI Emoji",46,FontStyle.Regular,GraphicsUnit.Pixel);
         faces.Font=emoji;
-        Ui.Button(panel,"Dismiss",130,176,180,44,Resume);
+        Ui.Button(panel,"Dismiss",130,176,180,44,()=>{Resume();bool server=BedrockPacks.ServerSession(gamePid,out bool lower);hud.ShowPrankLine(server,lower);});
         var timer=new Timer{Interval=16};
         var clock=System.Diagnostics.Stopwatch.StartNew();
         panel.Disposed+=(s,e)=>{timer.Dispose();emoji.Dispose();};

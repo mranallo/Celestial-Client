@@ -22,7 +22,7 @@ fetch naudio 1.10.0 e4a80eed41dad794695f9c114432de4667d20bdfa80825aa94d159708cf2
 fetch nvorbis 0.8.6 cdd616a87786ca82dd9091ae8f457cff18dff8a8073eaf74a1d793d961d4fd13
 source windows/deps.sh
 python3 windows/release.py config
-art=(-resource:assets/tracks.tsv,tracks.tsv)
+art=(-resource:assets/chat-grid.ttf,chat-grid.ttf -resource:assets/tracks.tsv,tracks.tsv)
 for item in assets/visuals/*.{json,png} assets/visuals/blocks/*.png; do art+=("-resource:$item,${item#assets/}"); done
 for file in assets/covers/*.jpg; do art+=("-resource:$file,${file##*/}"); done
 magick -background none -density 384 share/celestial.svg -resize 192x192 "$out/watermark.png"

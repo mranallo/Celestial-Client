@@ -25,6 +25,37 @@ sealed class BedrockPacks {
             return File.Exists(Path.Combine(profile,"options.txt")) || !File.Exists(Path.Combine(shared,"options.txt"))?profile:shared;
         }
     }
+    public static bool ServerSession(int pid,out bool lower){
+        lower=false;
+        try{
+            if(pid<=0)return false;
+            long since;
+            using(var game=Process.GetProcessById(pid))
+                since=new DateTimeOffset(game.StartTime).ToUnixTimeSeconds();
+            var packs=Locate();
+            if(packs==null)return false;
+            var folder=Path.Combine(packs.Settings,"recentlyPlayed");
+            if(!Directory.Exists(folder))folder=Path.Combine(packs.GameData,"minecraftpe","recentlyPlayed");
+            long latest=0;
+            bool server=false;
+            foreach(var file in Directory.GetFiles(folder,"*.json")){
+                if(new FileInfo(file).Length>1048576)return false;
+                var root=json.Deserialize<Map>(File.ReadAllText(file));
+                foreach(Map entry in (System.Collections.IEnumerable)root["entries"]){
+                    long time=Convert.ToInt64(entry["lastSuccessfulJoinTimeEpochSeconds"]);
+                    if(time<since || time<latest)continue;
+                    var type=(string)((Map)entry["target"])["type"];
+                    server=time>latest && (type=="Experience" || type=="Server" || type=="ExternalServer" || type=="FeaturedServer");
+                    var name=entry.ContainsKey("displayName")?Convert.ToString(entry["displayName"]).ToLowerInvariant():"";
+                    var target=(Map)entry["target"];
+                    lower=server && (name.Contains("mineville") || name.Contains("zeqa") ||
+                        (target.ContainsKey("experienceId") && Convert.ToString(target["experienceId"])=="99ba16bb-2576-44b9-b9d6-50a85f43e6ad"));
+                    latest=time;
+                }
+            }
+            return server && latest<=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        }catch(Exception){return false;} // Missing or ambiguous profile: no simulated replies.
+    }
     public static bool Running(){
         foreach(string name in new[]{"Minecraft.Windows","Minecraft.Windows.GDK"}){
             var processes=Process.GetProcessesByName(name);
