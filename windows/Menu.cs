@@ -140,7 +140,7 @@ partial class Launcher {
             if(e.KeyCode==Keys.K){e.SuppressKeyPress=true;closingKey=true;}
             else if(e.KeyCode==Keys.Escape){
                 e.SuppressKeyPress=true;
-                if(page=="visuals" && menu)Modules(0);else if(page=="home" || !menu)Resume();else Home();
+                if(page=="prank")Resume();else if(page=="visuals" && menu)Modules(0);else if(page=="home" || !menu)Resume();else Home();
             }
             else if(music!=null && music.HandleArrow(e.KeyCode,new Message()))e.SuppressKeyPress=true;
         };
@@ -196,6 +196,34 @@ partial class Launcher {
         gameMenu.Hide();
         music.OpenLibrary(Screen.FromHandle(game).Bounds);
     }
+    void HackPrompt(Action cancel){
+        Page("hackPrompt",440,208);
+        var panel=Ui.Panel(gameMenu,0,0,440,208,menuTheme);
+        Ui.Text(panel,"Hack Mode",20,12,400,38,21,true);
+        Ui.Text(panel,"This enables the hack modules section,\nAre you sure you want to continue",16,52,408,64,16,true);
+        Ui.Button(panel,"No do not continue",20,138,194,46,cancel);
+        Ui.Button(panel,"yes continue",226,138,194,46,Prank);
+        Present();
+    }
+    void Prank(){
+        Page("prank",440,244);
+        var panel=Ui.Panel(gameMenu,0,0,440,244,menuTheme);
+        Ui.Text(panel,"Bro Really Thought",0,12,440,56,32,true);
+        var faces=Ui.Text(panel,"🤣  🤣  🤣",0,88,440,64,46,true);
+        var emoji=new Font("Segoe UI Emoji",46,FontStyle.Regular,GraphicsUnit.Pixel);
+        faces.Font=emoji;
+        Ui.Button(panel,"Dismiss",130,176,180,44,Resume);
+        var timer=new Timer{Interval=16};
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        panel.Disposed+=(s,e)=>{timer.Dispose();emoji.Dispose();};
+        panel.VisibleChanged+=(s,e)=>{if(!panel.Visible)timer.Stop();};
+        timer.Tick+=(s,e)=>{
+            double t=clock.Elapsed.TotalSeconds;
+            faces.Top=78+(int)Math.Round(10*Math.Cos(2*Math.PI*t));
+        };
+        Present();
+        timer.Start();
+    }
     void Modules(int category)=>ModulePage(category,0);
     void ModulePage(int category,int first){
         Page("modules",498,410);
@@ -212,7 +240,8 @@ partial class Launcher {
         Ui.Button(left,"Edit layout",1,216,118,42,()=>Edit(-1));
         Ui.Button(left,"Reset all",119,216,104,42,()=>{foreach(var t in hud.Tiles)t.Reset();Save();});
         Ui.Button(left,"Visuals  /  Camera",1,258,222,42,()=>VisualMenu(0));
-        Ui.Button(left,"Back",1,300,222,42,Home);
+        Ui.Button(left,"Back",1,300,92,42,Home);
+        Ui.Button(left,"Hack Mode",93,300,130,42,()=>HackPrompt(()=>ModulePage(category,first)));
         var indices=Hud.Order.Where(i=>category==0 || category==categories[i]).Skip(first).Take(6).ToArray();
         var right=Ui.Panel(gameMenu,238,0,260,86+42*indices.Length,menuTheme);
         Ui.Text(right,groups[category],16,0,230,48);

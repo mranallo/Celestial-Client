@@ -100,7 +100,8 @@ Window {
                 event.accepted = true
             } else if (event.key === Qt.Key_Escape) {
                 event.accepted = true
-                if (menu.page === 5) menu.page = 1
+                if (menu.page >= 7) menu.hide()
+                else if (menu.page === 5 || menu.page === 6) menu.page = 1
                 else if (menu.page !== 0) menu.page = 0
                 else menu.hide()
             }
@@ -256,7 +257,52 @@ Window {
             visible: menu.page === 5
             onBack: menu.page = 1
         }
+        Rectangle {
+            visible: menu.page >= 6
+            anchors.centerIn: parent
+            width: 440; height: 244; radius: 16
+            color: menu.colors.surface; border.color: menu.colors.border
+            Label {
+                objectName: "hackTitle"
+                anchors.horizontalCenter: parent.horizontalCenter; y: 24
+                text: menu.page === 6 ? "Hack Mode" : "Bro Really Thought"
+                font.pixelSize: menu.page === 6 ? 22 : 32
+            }
+            Label {
+                visible: menu.page === 6
+                anchors.centerIn: parent; anchors.verticalCenterOffset: -16
+                horizontalAlignment: Text.AlignHCenter
+                text: "This enables the hack modules section,\nAre you sure you want to continue"
+                font.pixelSize: 16
+            }
+            Row {
+                visible: menu.page === 6
+                x: 20; y: 176; spacing: 12
+                Button { width: 194; caption: "No do not continue"; onClicked: menu.page = 1 }
+                Button { width: 194; caption: "yes continue"; onClicked: menu.page = 7 }
+            }
+            Text {
+                objectName: "prankFaces"
+                visible: menu.page === 7
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 88; height: 64; verticalAlignment: Text.AlignVCenter
+                text: "🤣  🤣  🤣"; font.pixelSize: 46; color: "white"
+                SequentialAnimation on y {
+                    running: menu.visible && menu.page === 7
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 88; to: 68; duration: 500; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 68; to: 88; duration: 500; easing.type: Easing.InOutSine }
+                }
+            }
+            Button {
+                visible: menu.page === 7
+                anchors.horizontalCenter: parent.horizontalCenter; y: 176; width: 180
+                caption: "Dismiss"
+                onClicked: menu.hide()
+            }
+        }
         Modules {
+            onHackPrompt: menu.page = 6
             id: modules
             colors: menu.colors
             anchors.verticalCenterOffset: -33

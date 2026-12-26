@@ -7,6 +7,7 @@ Item {
     required property var names
     signal back()
     signal visuals()
+    signal hackPrompt()
     signal edit(int moduleIndex)
     property int category: 0
     readonly property var groups: ["HUD modules", "Performance", "Input", "Session"]
@@ -119,7 +120,10 @@ Item {
                 Entry { width: 98; title: "Reset all"; onClicked: root.settings.positions="{}" }
             }
             Entry { title: "Visuals  /  Camera"; symbol: 4; arrow: true; onClicked: root.visuals() }
-            Entry { title: "Back"; symbol: 5; onClicked: root.back() }
+            Row {
+                Entry { width: 92; title: "Back"; symbol: 5; onClicked: root.back() }
+                Entry { width: 130; title: "Hack Mode"; arrow: true; onClicked: root.hackPrompt() }
+            }
         }
     }
     Panel {
